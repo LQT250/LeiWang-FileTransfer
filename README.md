@@ -1,3 +1,5 @@
+[English](README.en.md) | 简体中文
+
 # 雷网文件传输 (LeiWang File Transfer)
 
 **换电脑、搬大数据时，两台 Windows 电脑之间点几下就能传文件。**
