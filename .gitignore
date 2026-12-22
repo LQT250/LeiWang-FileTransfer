@@ -1,0 +1,49 @@
+# 构建产物
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+publish/
+publish-*/
+artifacts/
+
+# 用户与 Visual Studio 文件
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.DotSettings.user
+
+# Rider / VS Code
+.idea/
+.vscode/
+*.sln.iml
+
+# 打包结果
+*.zip
+*.7z
+*.rar
+
+# 系统文件
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# 本地日志
+*.log
+error.log
+
+# NuGet
+*.nupkg
+*.snupkg
+nuget.exe
+packages/

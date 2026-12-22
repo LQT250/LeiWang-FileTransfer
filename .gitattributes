@@ -1,0 +1,11 @@
+# 统一换行符，避免 Windows / macOS 协作时产生无意义差异
+* text=auto
+
+*.cs    text diff=csharp
+*.xaml  text
+*.csproj text
+*.sln   text eol=crlf
+*.md    text
+*.yml   text eol=lf
+*.ico   binary
+*.png   binary
