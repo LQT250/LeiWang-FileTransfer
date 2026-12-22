@@ -20,7 +20,7 @@ Moving to a new PC is rarely about reinstalling software — it is about hauling
 - **Cloud drive**: throttled on both ends, large files frequently time out
 - **Built-in Windows sharing**: accounts, permissions, credential errors — most people give up halfway
 
-LeiWang reduces it to: **pick a folder on the sender → enter the address on the receiver → download.**
+LeiWang reduces it to: **pick a folder on the sender → paste the credential-bearing address on the receiver → download.**
 
 ---
 
@@ -38,7 +38,7 @@ LeiWang reduces it to: **pick a folder on the sender → enter the address on th
 
 **Receiver**
 
-- Enter the address directly, or scan ports 8000–8049 to find the sender
+- Paste the complete credential-bearing address for automatic parsing, enter IP/port/credential separately, or scan ports 8000–8049
 - Browse the sender's folder tree; double-click a folder to enter, a file to download
 - Download selected items, or everything in the current folder (recursive)
 - Live progress and speed, cancellable at any time
@@ -47,7 +47,8 @@ LeiWang reduces it to: **pick a folder on the sender → enter the address on th
 
 **Transfer**
 
-- Plain HTTP between two local processes; no third-party service or account
+- Encrypted HTTPS by default, with optional HTTP fallback; no third-party service or account
+- The receiver must supply the sender's 16-character random credential; regenerating it immediately invalidates the old one
 - Sender is read-only; any path outside the shared folder is rejected with 403
 - Chinese file and folder names fully supported
 
@@ -99,11 +100,12 @@ A Thunderbolt cable carries PCIe traffic, so using it as an Ethernet link is rou
 
 ### 5. Transfer
 
-1. On the **sender**, open the first tab, choose the folder, click "开始传输服务" (start service)
-2. Click "复制访问地址" (copy address) — you get something like `http://192.168.10.1:8000`
-3. On the **receiver**, open the second tab, enter that IP and port, click "连接并浏览文件" (connect and browse)
+1. On the **sender**, open the first tab, choose the folder, keep HTTPS enabled, and click "开始传输服务" (start service)
+2. Click "复制访问地址" (copy address) — you get something like `https://192.168.10.1:8000/7K9M2X8W4P6TQ3NZ/`; the first path segment is the access credential
+3. On the **receiver**, open the second tab and paste the complete address into "发送端 IP" (sender IP). IP, port and credential are recognized automatically. Then click "连接并浏览文件" (connect and browse); manual entry also works
 4. Select files and click "下载选中" (download selected), or "下载当前全部" (download all)
-5. Alternatively, open the same address in any phone or tablet browser — no app needed on that device
+5. Alternatively, open the complete address in any phone or tablet browser — no app needed on that device. See the FAQ for the expected self-signed-certificate warning
+6. To revoke an address, click "重新生成凭证" (regenerate credential) on the sender and share the new address
 
 ---
 
@@ -145,7 +147,8 @@ LeiWangCSharp/
 ├─ LeiWang.csproj        WPF project (net8.0-windows, win-x64)
 ├─ App.xaml(.cs)         Entry point and global exception logging
 ├─ MainWindow.xaml(.cs)  Main window: sender and receiver tabs
-├─ ShareServer.cs        Sender-side HTTP server (directory listing + downloads)
+├─ ShareServer.cs        Sender HTTP/HTTPS server, random credentials and downloads
+├─ RateLimiter.cs        Per-IP credential failure tracking and temporary blocking
 ├─ ReceiverService.cs    Receiver-side directory parsing and recursive download
 ├─ NetworkService.cs     Adapter enumeration, static IP, firewall rules, size formatting
 └─ app.ico               Application icon
@@ -153,20 +156,24 @@ LeiWangCSharp/
 
 ## How it works
 
-1. The sender starts a minimal HTTP server on a `TcpListener`, implementing only `GET` and `HEAD`:
+1. The sender starts a minimal HTTP/HTTPS server on a `TcpListener`, implementing only `GET` and `HEAD`:
+   - the first path segment is a random credential; missing or incorrect credentials always return 404 before any content is exposed
    - directory requests return a generated HTML file listing
    - file requests return the file with `Content-Disposition` preserving the original (Chinese) filename
-   - every request validates that the resolved path stays inside the shared folder
-2. The receiver fetches that HTML with `HttpClient` (system proxy disabled), parses the links, and downloads on demand — streaming straight to disk, so memory use is independent of file size.
-3. Both sides are plain desktop processes: no service, no accounts. Closing the app stops all access.
+   - every authenticated request validates that the resolved path stays inside the shared folder
+2. With HTTPS enabled, the sender creates an RSA 2048-bit self-signed certificate at startup and encrypts connections with TLS 1.2 / 1.3. The certificate is released when the service stops.
+3. The receiver fetches that HTML with `HttpClient` (system proxy disabled), parses the links, and downloads on demand — streaming straight to disk, so memory use is independent of file size.
+4. Both sides are plain desktop processes: no cloud service or account system. Closing the app stops all access.
 
 ## Security
 
 **Run it only on networks you trust** — home, an office LAN, or two machines joined by a cable.
 
-- Anyone on the same subnet who knows the address can read the shared folder; there is no authentication
-- Traffic is plaintext HTTP, with no encryption
-- Do not forward the port to the public internet
+- Credentials come from the operating system's cryptographic RNG: 16 Crockford Base32 characters provide 80 bits of entropy (about `1.2 × 10^24` possibilities). Credentials are not repeated during the app's lifetime, and regeneration immediately revokes the old one
+- Missing or incorrect credentials always return 404. Five consecutive failures from one source IP block it for 15 minutes; successful authentication resets the counter. High entropy plus throttling makes brute-force guessing impractical
+- HTTPS uses an RSA 2048-bit self-signed certificate with TLS 1.2 / 1.3. It encrypts traffic but does not prove machine identity; exchange the complete address through a trusted channel and keep its credential private
+- Disabling HTTPS falls back to plaintext HTTP
+- Do not forward the port to the public internet; use trusted networks only
 - Click "停止服务" (stop service) when you are done
 
 ---
@@ -204,6 +211,16 @@ LeiWangCSharp/
 
 The app tries the next 50 ports automatically; the port actually in use is shown in the UI and in the access address.
 
+**The browser warns about an untrusted certificate or a non-private connection?**
+
+HTTPS uses a self-signed certificate generated on the sender, so a browser cannot validate it through a public certificate authority. This warning is expected and does not itself mean the files were altered. After confirming that the address came from your sender, choose "Advanced → Proceed". The app's receiver supports this certificate automatically.
+
+**The credential returns 404, or a newly regenerated address will not connect?**
+
+- Copy the latest complete address; regeneration immediately invalidates the previous address and credential
+- Manual credential entry is case-insensitive, and hyphens are optional
+- Five consecutive failures from one receiver block it for 15 minutes, and even the correct credential returns 404 during that period. Wait for the block to expire, or stop and restart the sender's service
+
 **Antivirus flags it?**
 
 Self-contained unsigned executables are often flagged heuristically. You can build it yourself from source with the commands above, or point people at this repository so they can verify the origin.
@@ -222,7 +239,7 @@ Issues and pull requests are welcome. In a PR, please describe:
 - whether you tested it on two physical machines / a real cable
 - for anything touching the network layer, the impact on the security boundary (path validation, read-only, ports)
 
-Known limitations worth improving: no transfer encryption, no resume support, single-threaded downloads, Chinese-only UI.
+Known limitations worth improving: no resume support, single-threaded downloads, Chinese-only UI.
 
 ## License
 

@@ -283,7 +283,9 @@
                                 <Button Content="放行防火墙端口（管理员）" Style="{StaticResource ButtonStyle}"
                                         Margin="0,0,12,0" Click="AddFirewallRule_Click" />
                                 <CheckBox x:Name="ZipCheckBox" Content="传输前自动打包为 ZIP（小文件较多时推荐）"
-                                          VerticalAlignment="Center" />
+                                          VerticalAlignment="Center" Margin="0,0,14,0" />
+                                <CheckBox x:Name="HttpsCheckBox" Content="HTTPS 加密传输（推荐，启动时生效）"
+                                          IsChecked="True" VerticalAlignment="Center" />
                             </WrapPanel>
                         </StackPanel>
                     </Border>
@@ -306,7 +308,15 @@
                                 <TextBlock x:Name="UrlTextBlock" Text="尚未启动" FontFamily="Consolas" FontSize="16"
                                            FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
                             </Border>
-                            <TextBlock Text="地址需包含端口号；建议发送端 192.168.10.1、接收端 192.168.10.2，掩码 255.255.255.0。"
+                            <WrapPanel Margin="0,0,0,6">
+                                <TextBlock Text="访问凭证" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock x:Name="TokenTextBlock" Text="—" FontFamily="Consolas" FontSize="16"
+                                           FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"
+                                           VerticalAlignment="Center" Margin="0,0,14,0" />
+                                <Button Content="重新生成凭证（旧凭证立即失效）" Style="{StaticResource ButtonStyle}"
+                                        Click="RegenerateToken_Click" />
+                            </WrapPanel>
+                            <TextBlock Text="请把完整访问地址发给接收端；对方可直接粘贴，或手动输入 IP、端口和凭证。HTTPS 使用自签名证书，浏览器提示证书警告属于正常现象。"
                                        Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
@@ -360,13 +370,18 @@
                                 <TextBlock Text="端口" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBox x:Name="ReceivePortTextBox" Text="8000" Width="80"
                                          Style="{StaticResource TextBoxStyle}" Margin="0,0,10,0" />
+                                <TextBlock Text="凭证" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="TokenTextBox" Width="180" Style="{StaticResource TextBoxStyle}"
+                                         Margin="0,0,10,0" ToolTip="输入发送端显示的 16 位凭证，连字符可省略" />
+                                <CheckBox x:Name="ReceiveHttpsCheckBox" Content="HTTPS" IsChecked="True"
+                                          VerticalAlignment="Center" Margin="0,0,12,0" />
                                 <Button x:Name="ConnectButton" Content="连接并浏览文件" Style="{StaticResource PrimaryButtonStyle}"
                                         Click="Connect_Click" />
                                 <Button x:Name="ScanButton" Content="扫描端口 8000–8049" Style="{StaticResource ButtonStyle}"
                                         Click="ScanPorts_Click" />
                             </WrapPanel>
-                            <TextBlock Text="建议接收端 192.168.10.2、发送端 192.168.10.1，掩码 255.255.255.0。"
-                                       Style="{StaticResource MutedTextStyle}" />
+                            <TextBlock Text="可将发送端复制的完整地址直接粘贴到“发送端 IP”，端口和凭证会自动识别；也可分别手动填写。"
+                                       Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 

@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private string? _tempDirectory;
     private string _currentShareUrl = string.Empty;
     private string? _currentRemoteUrl;
+    private string? _remoteRootUrl;
     private CancellationTokenSource? _downloadCancellation;
     private bool _isDownloading;
     private bool _isScanning;
@@ -226,7 +227,8 @@ public partial class MainWindow : Window
                 }
             }
 
-            var server = new ShareServer(servingDirectory, _sendLogProgress);
+            var server = new ShareServer(
+                servingDirectory, HttpsCheckBox.IsChecked == true, _sendLogProgress);
             int actualPort = server.Start(requestedPort);
             _server = server;
             _sharedDirectory = servingDirectory;
@@ -235,7 +237,7 @@ public partial class MainWindow : Window
 
             StopButton.IsEnabled = true;
             SendStatusTextBlock.Text = $"运行中  |  端口 {actualPort}  |  等待对方访问";
-            LogSend($"[成功] 服务已启动，监听 0.0.0.0:{actualPort}（支持所有本机网卡访问）");
+            LogSend($"[成功] {(server.UseHttps ? "HTTPS" : "HTTP")} 服务已启动，监听 0.0.0.0:{actualPort}（支持所有本机网卡访问）");
         }
         catch (Exception ex)
         {
@@ -243,6 +245,7 @@ public partial class MainWindow : Window
             _server = null;
             CleanupTempDirectory();
             SendStatusTextBlock.Text = "启动失败";
+            TokenTextBlock.Text = "—";
             LogSend($"[启动失败] {ex.Message}");
             MessageBox.Show(this, $"无法启动服务：\n{ex.Message}", "启动失败",
                 MessageBoxButton.OK, MessageBoxImage.Error);
@@ -288,6 +291,7 @@ public partial class MainWindow : Window
         CleanupTempDirectory();
         _currentShareUrl = string.Empty;
         UrlTextBlock.Text = wasRunning ? "已停止" : "尚未启动";
+        TokenTextBlock.Text = "—";
         StartButton.IsEnabled = true;
         StopButton.IsEnabled = false;
         if (wasRunning)
@@ -326,8 +330,24 @@ public partial class MainWindow : Window
         }
 
         string ip = GetSelectedIp(SendIpComboBox, "192.168.10.1");
-        _currentShareUrl = $"http://{ip}:{_server.Port}";
+        _currentShareUrl = _server.BuildUrl(ip);
         UrlTextBlock.Text = _currentShareUrl;
+        TokenTextBlock.Text = ShareServer.FormatToken(_server.Token);
+    }
+
+    private void RegenerateToken_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null)
+        {
+            MessageBox.Show(this, "请先启动传输服务。", "尚未启动",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        _server.RegenerateToken();
+        UpdateShareUrl();
+        SendStatusTextBlock.Text = "已生成新凭证，请重新复制访问地址";
+        LogSend("[凭证] 已生成新凭证，旧凭证已立即失效");
     }
 
     private void CopyUrl_Click(object sender, RoutedEventArgs e)
@@ -352,7 +372,7 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        OpenUrl($"http://127.0.0.1:{_server.Port}");
+        OpenUrl(_server.BuildUrl("127.0.0.1"));
     }
 
     private void OpenSharedFolder_Click(object sender, RoutedEventArgs e)
@@ -437,20 +457,56 @@ public partial class MainWindow : Window
     private string? GetBaseUrl()
     {
         string host = HostTextBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(host))
+        bool hasScheme = host.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                         host.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        int port;
+
+        if (hasScheme)
         {
-            MessageBox.Show(this, "请输入发送端 IP。", "提示",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return null;
+            if (!Uri.TryCreate(host, UriKind.Absolute, out Uri? address) ||
+                (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps) ||
+                string.IsNullOrWhiteSpace(address.Host))
+            {
+                MessageBox.Show(this, "完整地址格式无效，应类似 https://192.168.10.1:8000/凭证/", "地址错误",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return null;
+            }
+
+            ReceiveHttpsCheckBox.IsChecked = address.Scheme == Uri.UriSchemeHttps;
+            host = address.Host;
+            port = address.Port;
+            HostTextBox.Text = host;
+            ReceivePortTextBox.Text = port.ToString();
+            string[] segments = address.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            TokenTextBox.Text = segments.Length > 0 ? Uri.UnescapeDataString(segments[0]) : string.Empty;
         }
-        if (!TryGetPort(ReceivePortTextBox, out int port))
+        else
         {
-            MessageBox.Show(this, "端口必须是 1 至 65535 的数字。", "端口错误",
+            if (string.IsNullOrWhiteSpace(host))
+            {
+                MessageBox.Show(this, "请输入发送端 IP，或粘贴发送端复制的完整地址。", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return null;
+            }
+            if (!TryGetPort(ReceivePortTextBox, out port))
+            {
+                MessageBox.Show(this, "端口必须是 1 至 65535 的数字。", "端口错误",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return null;
+            }
+        }
+
+        string token = TokenTextBox.Text.Trim().Replace("-", string.Empty, StringComparison.Ordinal);
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            MessageBox.Show(this, "请输入发送端凭证，或直接粘贴发送端复制的完整地址。", "需要访问凭证",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return null;
         }
 
-        string url = $"http://{host}:{port}/";
+        string urlHost = host.Contains(':') && !host.StartsWith('[') ? $"[{host}]" : host;
+        string scheme = ReceiveHttpsCheckBox.IsChecked == true ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
+        string url = $"{scheme}://{urlHost}:{port}/{Uri.EscapeDataString(token)}/";
         if (!Uri.TryCreate(url, UriKind.Absolute, out _))
         {
             MessageBox.Show(this, "发送端地址格式无效。", "地址错误",
@@ -467,13 +523,13 @@ public partial class MainWindow : Window
             return;
         }
         string? baseUrl = GetBaseUrl();
-        if (baseUrl is not null)
+        if (baseUrl is not null && await LoadDirectoryAsync(baseUrl))
         {
-            await LoadDirectoryAsync(baseUrl);
+            _remoteRootUrl = baseUrl;
         }
     }
 
-    private async Task LoadDirectoryAsync(string url)
+    private async Task<bool> LoadDirectoryAsync(string url)
     {
         ReceiveStatusTextBlock.Text = "正在连接发送端...";
         LogReceive($"[连接] 请求：{url}");
@@ -491,22 +547,24 @@ public partial class MainWindow : Window
             RemotePathTextBlock.Text = $"远程路径：{url}";
             ReceiveStatusTextBlock.Text = $"已连接：{url}  |  共 {items.Count} 个项目";
             LogReceive($"[连接成功] 当前目录共 {items.Count} 个项目");
+            return true;
         }
         catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested)
         {
+            return false;
         }
         catch (Exception ex)
         {
-            if (_isClosing)
+            if (!_isClosing)
             {
-                return;
+                ReceiveStatusTextBlock.Text = "连接失败";
+                LogReceive($"[连接失败] {ex.Message}");
+                MessageBox.Show(this,
+                    $"{ex.Message}\n\n请检查：\n1. 发送端是否已启动\n2. IP、端口和凭证是否正确\n" +
+                    "3. 两端是否处于同一网段\n4. 防火墙是否已放行\n5. 是否因凭证连续错误被临时封禁",
+                    "连接失败", MessageBoxButton.OK, MessageBoxImage.Error);
             }
-            ReceiveStatusTextBlock.Text = "连接失败";
-            LogReceive($"[连接失败] {ex.Message}");
-            MessageBox.Show(this,
-                $"{ex.Message}\n\n请检查：\n1. 发送端是否已启动\n2. IP 和端口是否正确\n" +
-                "3. 两端是否处于同一网段\n4. 防火墙是否已放行",
-                "连接失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
         }
     }
 
@@ -518,9 +576,28 @@ public partial class MainWindow : Window
         }
 
         string host = HostTextBox.Text.Trim();
+        if (host.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            host.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Uri.TryCreate(host, UriKind.Absolute, out Uri? address) ||
+                string.IsNullOrWhiteSpace(address.Host))
+            {
+                MessageBox.Show(this, "发送端完整地址格式无效。", "地址错误",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            ReceiveHttpsCheckBox.IsChecked = address.Scheme == Uri.UriSchemeHttps;
+            host = address.Host;
+            HostTextBox.Text = host;
+            ReceivePortTextBox.Text = address.Port.ToString();
+            string[] segments = address.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            TokenTextBox.Text = segments.Length > 0 ? Uri.UnescapeDataString(segments[0]) : string.Empty;
+        }
+
         if (string.IsNullOrWhiteSpace(host))
         {
-            MessageBox.Show(this, "请输入发送端 IP。", "提示",
+            MessageBox.Show(this, "请输入发送端 IP，或粘贴完整访问地址。", "提示",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -539,13 +616,22 @@ public partial class MainWindow : Window
                 {
                     ReceivePortTextBox.Text = port.ToString();
                     LogReceive($"[扫描成功] 发现发送端端口：{port}");
-                    await LoadDirectoryAsync($"http://{host}:{port}/");
+                    string? baseUrl = GetBaseUrl();
+                    if (baseUrl is null)
+                    {
+                        ReceiveStatusTextBlock.Text = $"已发现端口 {port}，请输入发送端凭证后连接";
+                        return;
+                    }
+                    if (await LoadDirectoryAsync(baseUrl))
+                    {
+                        _remoteRootUrl = baseUrl;
+                    }
                     return;
                 }
             }
 
             ReceiveStatusTextBlock.Text = "未发现发送端服务";
-            LogReceive("[扫描失败] 8000–8049 端口未发现 HTTP 服务");
+            LogReceive("[扫描失败] 8000–8049 端口未发现 HTTP/HTTPS 服务");
         }
         catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested)
         {
@@ -570,22 +656,23 @@ public partial class MainWindow : Window
         else
         {
             string? baseUrl = GetBaseUrl();
-            if (baseUrl is not null)
+            if (baseUrl is not null && await LoadDirectoryAsync(baseUrl))
             {
-                await LoadDirectoryAsync(baseUrl);
+                _remoteRootUrl = baseUrl;
             }
         }
     }
 
     private async void GoParent_Click(object sender, RoutedEventArgs e)
     {
-        if (_currentRemoteUrl is null)
+        if (_currentRemoteUrl is null || _remoteRootUrl is null)
         {
             return;
         }
 
         var current = new Uri(_currentRemoteUrl);
-        if (current.AbsolutePath is "" or "/")
+        string rootPath = new Uri(_remoteRootUrl).AbsolutePath;
+        if (string.Equals(current.AbsolutePath.TrimEnd('/'), rootPath.TrimEnd('/'), StringComparison.Ordinal))
         {
             LogReceive("[提示] 已经是根目录");
             return;

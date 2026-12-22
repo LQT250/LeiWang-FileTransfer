@@ -20,7 +20,12 @@ public sealed class ReceiverService : IDisposable
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled
     );
 
-    private readonly HttpClient _client = new(new HttpClientHandler { UseProxy = false })
+    private readonly HttpClient _client = new(new HttpClientHandler
+    {
+        UseProxy = false,
+        // 发送端使用每次启动时生成的自签名证书，访问仍受随机凭证保护。
+        ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+    })
     {
         Timeout = Timeout.InfiniteTimeSpan
     };

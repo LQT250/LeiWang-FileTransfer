@@ -1,31 +1,102 @@
 using System.IO;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
 namespace LeiWang;
 
 public sealed class ShareServer : IDisposable
 {
+    private const string TokenAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    private static readonly object TokenLock = new();
+    private static readonly HashSet<string> IssuedTokens = new(StringComparer.Ordinal);
+
     private readonly IProgress<string> _log;
+    private readonly RateLimiter _rateLimiter;
     private TcpListener? _listener;
     private CancellationTokenSource? _cancellation;
+    private X509Certificate2? _certificate;
 
-    public ShareServer(string rootDirectory, IProgress<string> log)
+    public ShareServer(
+        string rootDirectory, bool useHttps, IProgress<string> log, RateLimiter? rateLimiter = null)
     {
         RootDirectory = Path.GetFullPath(rootDirectory);
+        UseHttps = useHttps;
         _log = log;
+        _rateLimiter = rateLimiter ?? new RateLimiter(5, TimeSpan.FromMinutes(15));
+        Token = CreateUniqueToken();
+    }
+
+    public ShareServer(string rootDirectory, IProgress<string> log)
+        : this(rootDirectory, false, log)
+    {
     }
 
     public string RootDirectory { get; }
     public int Port { get; private set; }
     public bool IsRunning => _listener is not null;
+    public bool UseHttps { get; }
+    public string Token { get; private set; }
+
+    public static string GenerateToken()
+    {
+        byte[] random = RandomNumberGenerator.GetBytes(16);
+        var characters = new char[random.Length];
+        for (int i = 0; i < random.Length; i++)
+        {
+            characters[i] = TokenAlphabet[random[i] & 31];
+        }
+        return new string(characters);
+    }
+
+    public static string FormatToken(string token)
+    {
+        return $"{token[..4]}-{token[4..8]}-{token[8..12]}-{token[12..16]}";
+    }
+
+    private static string CreateUniqueToken()
+    {
+        lock (TokenLock)
+        {
+            string token;
+            do
+            {
+                token = GenerateToken();
+            }
+            while (!IssuedTokens.Add(token));
+            return token;
+        }
+    }
+
+    public void RegenerateToken()
+    {
+        Token = CreateUniqueToken();
+    }
+
+    public string BuildUrl(string host)
+    {
+        string scheme = UseHttps ? "https" : "http";
+        string urlHost = host.Contains(':') && !host.StartsWith('[')
+            ? $"[{host}]"
+            : host;
+        return $"{scheme}://{urlHost}:{Port}/{Token}/";
+    }
 
     public int Start(int startPort)
     {
         if (IsRunning)
         {
             return Port;
+        }
+
+        if (UseHttps)
+        {
+            _certificate?.Dispose();
+            _certificate = CreateCertificate();
         }
 
         for (int port = startPort; port < startPort + 50; port++)
@@ -46,7 +117,25 @@ public sealed class ShareServer : IDisposable
             }
         }
 
+        _certificate?.Dispose();
+        _certificate = null;
         throw new InvalidOperationException($"端口 {startPort} 至 {startPort + 49} 均不可用");
+    }
+
+    private static X509Certificate2 CreateCertificate()
+    {
+        using RSA rsa = RSA.Create(2048);
+        var request = new CertificateRequest(
+            "CN=LeiWang File Transfer", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, false));
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(
+            X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, false));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
+            new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, false));
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        using X509Certificate2 certificate = request.CreateSelfSigned(now.AddDays(-1), now.AddYears(5));
+        return new X509Certificate2(certificate.Export(X509ContentType.Pfx));
     }
 
     private async Task AcceptLoopAsync(CancellationToken cancellationToken)
@@ -81,87 +170,34 @@ public sealed class ShareServer : IDisposable
     {
         using (client)
         {
+            string remote = client.Client.RemoteEndPoint?.ToString() ?? "未知客户端";
+            string remoteIp = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? remote;
+            Stream stream = client.GetStream();
+            SslStream? tlsStream = null;
+
             try
             {
                 client.ReceiveTimeout = 15000;
                 client.SendTimeout = 30000;
-                NetworkStream stream = client.GetStream();
-                using var reader = new StreamReader(
-                    stream, Encoding.ASCII, false, 1024, leaveOpen: true
-                );
 
-                string? requestLine = await reader.ReadLineAsync(cancellationToken);
-                if (string.IsNullOrWhiteSpace(requestLine))
+                if (UseHttps)
                 {
-                    return;
-                }
-
-                string[] requestParts = requestLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (requestParts.Length < 2)
-                {
-                    await SendErrorAsync(stream, 400, "请求格式无效", true, cancellationToken);
-                    return;
-                }
-
-                string method = requestParts[0].ToUpperInvariant();
-                string target = requestParts[1];
-                if (method is not ("GET" or "HEAD"))
-                {
-                    await SendErrorAsync(stream, 405, "仅支持 GET 和 HEAD", true, cancellationToken);
-                    return;
-                }
-
-                while (!string.IsNullOrEmpty(await reader.ReadLineAsync(cancellationToken)))
-                {
-                    // 请求头读取完毕即可，共享服务不需要保存请求头。
-                }
-
-                string rawPath = target.Split('?', '#')[0];
-                if (!rawPath.StartsWith("/", StringComparison.Ordinal))
-                {
-                    await SendErrorAsync(stream, 400, "请求路径无效", method == "HEAD", cancellationToken);
-                    return;
-                }
-
-                string decodedPath = Uri.UnescapeDataString(rawPath);
-                string remote = client.Client.RemoteEndPoint?.ToString() ?? "未知客户端";
-                _log.Report($"[请求] {remote}  {method} {decodedPath}");
-
-                string root = Path.GetFullPath(RootDirectory);
-                string relative = decodedPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
-                string localPath = string.IsNullOrEmpty(relative)
-                    ? root
-                    : Path.GetFullPath(Path.Combine(root, relative));
-                string rootWithSeparator = root.EndsWith(Path.DirectorySeparatorChar)
-                    ? root
-                    : root + Path.DirectorySeparatorChar;
-
-                if (!localPath.Equals(root, StringComparison.OrdinalIgnoreCase) &&
-                    !localPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
-                {
-                    await SendErrorAsync(stream, 403, "禁止访问共享目录之外的内容", method == "HEAD", cancellationToken);
-                    return;
-                }
-
-                if (Directory.Exists(localPath))
-                {
-                    if (!rawPath.EndsWith("/", StringComparison.Ordinal))
+                    tlsStream = new SslStream(stream, false);
+                    stream = tlsStream;
+                    try
                     {
-                        await SendRedirectAsync(stream, rawPath + "/", method == "HEAD", cancellationToken);
+                        await tlsStream.AuthenticateAsServerAsync(
+                            _certificate!, false,
+                            SslProtocols.Tls12 | SslProtocols.Tls13, false);
+                    }
+                    catch (Exception ex) when (ex is AuthenticationException or IOException)
+                    {
+                        _log.Report($"[TLS 握手失败] {remote} {ex.Message}");
                         return;
                     }
-
-                    await SendDirectoryAsync(stream, localPath, decodedPath, method == "HEAD", cancellationToken);
-                    return;
                 }
 
-                if (File.Exists(localPath))
-                {
-                    await SendFileAsync(stream, localPath, remote, method == "HEAD", cancellationToken);
-                    return;
-                }
-
-                await SendErrorAsync(stream, 404, "文件或目录不存在", method == "HEAD", cancellationToken);
+                await ProcessRequestAsync(stream, remote, remoteIp, cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -180,18 +216,141 @@ public sealed class ShareServer : IDisposable
                 _log.Report($"[请求失败] {ex.Message}");
                 try
                 {
-                    await SendErrorAsync(client.GetStream(), 500, "服务器处理请求失败", false, cancellationToken);
+                    await SendErrorAsync(stream, 500, "服务器处理请求失败", false, cancellationToken);
                 }
                 catch
                 {
                     // 响应已部分发送或连接已断开时不再重复写入。
                 }
             }
+            finally
+            {
+                if (tlsStream is not null)
+                {
+                    await tlsStream.DisposeAsync();
+                }
+            }
         }
     }
 
+    private async Task ProcessRequestAsync(
+        Stream stream, string remote, string remoteIp, CancellationToken cancellationToken)
+    {
+        using var reader = new StreamReader(
+            stream, Encoding.ASCII, false, 1024, leaveOpen: true);
+
+        string? requestLine = await reader.ReadLineAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(requestLine))
+        {
+            return;
+        }
+
+        string[] requestParts = requestLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (requestParts.Length < 2)
+        {
+            await SendErrorAsync(stream, 400, "请求格式无效", true, cancellationToken);
+            return;
+        }
+
+        string method = requestParts[0].ToUpperInvariant();
+        string target = requestParts[1];
+        if (method is not ("GET" or "HEAD"))
+        {
+            await SendErrorAsync(stream, 405, "仅支持 GET 和 HEAD", true, cancellationToken);
+            return;
+        }
+
+        while (!string.IsNullOrEmpty(await reader.ReadLineAsync(cancellationToken)))
+        {
+            // 请求头读取完毕即可，共享服务不需要保存请求头。
+        }
+
+        string rawPath = target.Split('?', '#')[0];
+        if (!rawPath.StartsWith("/", StringComparison.Ordinal))
+        {
+            await SendErrorAsync(stream, 400, "请求路径无效", method == "HEAD", cancellationToken);
+            return;
+        }
+
+        if (_rateLimiter.IsBlocked(remoteIp))
+        {
+            _log.Report($"[拦截] {remote} 凭证失败次数过多，连接已临时封禁");
+            await SendErrorAsync(stream, 404, "Not Found", method == "HEAD", cancellationToken);
+            return;
+        }
+
+        string[] segments = rawPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string suppliedToken = segments.Length > 0 ? segments[0] : string.Empty;
+        if (!TokenEquals(suppliedToken, Token))
+        {
+            bool blocked = _rateLimiter.RegisterFailure(remoteIp);
+            _log.Report(blocked
+                ? $"[拦截] {remote} 凭证连续失败次数过多，已临时封禁"
+                : $"[拒绝] {remote} 凭证无效或缺失");
+            await SendErrorAsync(stream, 404, "Not Found", method == "HEAD", cancellationToken);
+            return;
+        }
+
+        _rateLimiter.Reset(remoteIp);
+        string tokenPrefix = "/" + suppliedToken;
+        string rawRelativePath = rawPath[tokenPrefix.Length..];
+        if (string.IsNullOrEmpty(rawRelativePath))
+        {
+            await SendRedirectAsync(stream, rawPath + "/", method == "HEAD", cancellationToken);
+            return;
+        }
+
+        string decodedPath = Uri.UnescapeDataString(rawRelativePath);
+        string displayPath = string.IsNullOrEmpty(decodedPath) ? "/" : decodedPath;
+        _log.Report($"[请求] {remote}  {method} {displayPath}");
+
+        string root = Path.GetFullPath(RootDirectory);
+        string relative = decodedPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+        string localPath = string.IsNullOrEmpty(relative)
+            ? root
+            : Path.GetFullPath(Path.Combine(root, relative));
+        string rootWithSeparator = root.EndsWith(Path.DirectorySeparatorChar)
+            ? root
+            : root + Path.DirectorySeparatorChar;
+
+        if (!localPath.Equals(root, StringComparison.OrdinalIgnoreCase) &&
+            !localPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
+        {
+            await SendErrorAsync(stream, 403, "禁止访问共享目录之外的内容", method == "HEAD", cancellationToken);
+            return;
+        }
+
+        if (Directory.Exists(localPath))
+        {
+            if (!rawPath.EndsWith("/", StringComparison.Ordinal))
+            {
+                await SendRedirectAsync(stream, rawPath + "/", method == "HEAD", cancellationToken);
+                return;
+            }
+
+            await SendDirectoryAsync(stream, localPath, displayPath, method == "HEAD", cancellationToken);
+            return;
+        }
+
+        if (File.Exists(localPath))
+        {
+            await SendFileAsync(stream, localPath, remote, method == "HEAD", cancellationToken);
+            return;
+        }
+
+        await SendErrorAsync(stream, 404, "文件或目录不存在", method == "HEAD", cancellationToken);
+    }
+
+    private static bool TokenEquals(string suppliedToken, string expectedToken)
+    {
+        string normalized = suppliedToken.Replace("-", string.Empty, StringComparison.Ordinal)
+            .ToUpperInvariant();
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(normalized), Encoding.ASCII.GetBytes(expectedToken));
+    }
+
     private async Task SendDirectoryAsync(
-        NetworkStream stream, string directory, string decodedPath,
+        Stream stream, string directory, string decodedPath,
         bool headOnly, CancellationToken cancellationToken)
     {
         var directoryInfo = new DirectoryInfo(directory);
@@ -235,17 +394,15 @@ public sealed class ShareServer : IDisposable
     }
 
     private async Task SendFileAsync(
-        NetworkStream stream, string path, string remote,
+        Stream stream, string path, string remote,
         bool headOnly, CancellationToken cancellationToken)
     {
         await using var input = new FileStream(
-            path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 65536, useAsync: true
-        );
+            path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 65536, useAsync: true);
         string fileName = Path.GetFileName(path);
         string disposition = $"attachment; filename*=UTF-8''{Uri.EscapeDataString(fileName)}";
         await WriteHeadersAsync(
-            stream, 200, GetContentType(path), input.Length, disposition, cancellationToken
-        );
+            stream, 200, GetContentType(path), input.Length, disposition, cancellationToken);
 
         if (!headOnly)
         {
@@ -255,7 +412,7 @@ public sealed class ShareServer : IDisposable
     }
 
     private static async Task SendRedirectAsync(
-        NetworkStream stream, string location, bool headOnly, CancellationToken cancellationToken)
+        Stream stream, string location, bool headOnly, CancellationToken cancellationToken)
     {
         byte[] body = Encoding.UTF8.GetBytes("正在跳转到目录地址...");
         string headers =
@@ -269,7 +426,7 @@ public sealed class ShareServer : IDisposable
     }
 
     private static async Task SendErrorAsync(
-        NetworkStream stream, int status, string message,
+        Stream stream, int status, string message,
         bool headOnly, CancellationToken cancellationToken)
     {
         byte[] body = Encoding.UTF8.GetBytes(message);
@@ -292,7 +449,7 @@ public sealed class ShareServer : IDisposable
     }
 
     private static async Task WriteHeadersAsync(
-        NetworkStream stream, int status, string contentType, long contentLength,
+        Stream stream, int status, string contentType, long contentLength,
         string? contentDisposition, CancellationToken cancellationToken)
     {
         var headers = new StringBuilder()
@@ -331,6 +488,8 @@ public sealed class ShareServer : IDisposable
         _listener = null;
         _cancellation?.Dispose();
         _cancellation = null;
+        _certificate?.Dispose();
+        _certificate = null;
     }
 
     public void Dispose()
