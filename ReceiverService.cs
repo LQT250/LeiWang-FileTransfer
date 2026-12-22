@@ -1,7 +1,12 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace LeiWang;
@@ -20,19 +25,78 @@ public sealed class ReceiverService : IDisposable
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled
     );
 
-    private readonly HttpClient _client = new(new HttpClientHandler
+    private readonly ConcurrentDictionary<string, string> _certificatePins = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HttpClient _client;
+
+    public ReceiverService()
     {
-        UseProxy = false,
-        // 发送端使用每次启动时生成的自签名证书，访问仍受随机凭证保护。
-        ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-    })
+        var handler = new HttpClientHandler { UseProxy = false };
+        handler.ServerCertificateCustomValidationCallback = ValidateCertificate;
+        _client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+    }
+
+    public static string GetCertificateFingerprint(Uri address)
     {
-        Timeout = Timeout.InfiniteTimeSpan
-    };
+        const string prefix = "#cert=";
+        if (!address.Fragment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("完整地址缺少证书指纹，请重新复制发送端的完整地址");
+        }
+
+        string fingerprint = address.Fragment[prefix.Length..].ToUpperInvariant();
+        if (fingerprint.Length != 64 || fingerprint.Any(character => !Uri.IsHexDigit(character)))
+        {
+            throw new InvalidOperationException("证书指纹格式无效，请重新复制发送端的完整地址");
+        }
+        return fingerprint;
+    }
+
+    private static string AuthorityKey(Uri address)
+    {
+        return $"{address.Host.ToLowerInvariant()}:{address.Port}";
+    }
+
+    private void PrepareUrl(ref string url)
+    {
+        var address = new Uri(url);
+        if (address.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new InvalidOperationException("为安全起见，当前版本仅支持 HTTPS 加密连接");
+        }
+
+        string key = AuthorityKey(address);
+        if (!string.IsNullOrEmpty(address.Fragment))
+        {
+            _certificatePins[key] = GetCertificateFingerprint(address);
+        }
+        else if (!_certificatePins.ContainsKey(key))
+        {
+            throw new InvalidOperationException("缺少证书指纹，请使用发送端复制的完整地址首次连接");
+        }
+
+        url = new UriBuilder(address) { Fragment = string.Empty }.Uri.ToString();
+    }
+
+    private bool ValidateCertificate(
+        HttpRequestMessage request, X509Certificate2? certificate,
+        X509Chain? chain, SslPolicyErrors errors)
+    {
+        if (certificate is null || request.RequestUri is null ||
+            request.RequestUri.Scheme != Uri.UriSchemeHttps ||
+            !_certificatePins.TryGetValue(AuthorityKey(request.RequestUri), out string? expected))
+        {
+            return false;
+        }
+
+        string actual = certificate.GetCertHashString(HashAlgorithmName.SHA256).ToUpperInvariant();
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(actual), Encoding.ASCII.GetBytes(expected));
+    }
 
     public async Task<List<RemoteItem>> GetDirectoryAsync(
         string url, CancellationToken cancellationToken = default)
     {
+        PrepareUrl(ref url);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
         string html = await _client.GetStringAsync(url, timeout.Token);
@@ -141,6 +205,7 @@ public sealed class ReceiverService : IDisposable
         string url, string destination, IProgress<DownloadUpdate> progress,
         CancellationToken cancellationToken)
     {
+        PrepareUrl(ref url);
         using HttpResponseMessage response = await _client.GetAsync(
             url, HttpCompletionOption.ResponseHeadersRead, cancellationToken
         );
@@ -253,5 +318,6 @@ public sealed class ReceiverService : IDisposable
     public void Dispose()
     {
         _client.Dispose();
+        _certificatePins.Clear();
     }
 }

@@ -22,40 +22,51 @@ public sealed class ShareServer : IDisposable
     private X509Certificate2? _certificate;
 
     public ShareServer(
-        string rootDirectory, bool useHttps, IProgress<string> log, RateLimiter? rateLimiter = null)
+        string rootDirectory, IProgress<string> log, RateLimiter? rateLimiter = null)
     {
         RootDirectory = Path.GetFullPath(rootDirectory);
-        UseHttps = useHttps;
         _log = log;
         _rateLimiter = rateLimiter ?? new RateLimiter(5, TimeSpan.FromMinutes(15));
         Token = CreateUniqueToken();
     }
 
-    public ShareServer(string rootDirectory, IProgress<string> log)
-        : this(rootDirectory, false, log)
-    {
-    }
-
     public string RootDirectory { get; }
     public int Port { get; private set; }
     public bool IsRunning => _listener is not null;
-    public bool UseHttps { get; }
     public string Token { get; private set; }
+    public string CertificateFingerprint =>
+        _certificate?.GetCertHashString(HashAlgorithmName.SHA256) ?? string.Empty;
 
     public static string GenerateToken()
     {
         byte[] random = RandomNumberGenerator.GetBytes(16);
-        var characters = new char[random.Length];
-        for (int i = 0; i < random.Length; i++)
+        var token = new StringBuilder(26);
+        int buffer = 0;
+        int bits = 0;
+
+        foreach (byte value in random)
         {
-            characters[i] = TokenAlphabet[random[i] & 31];
+            buffer = (buffer << 8) | value;
+            bits += 8;
+            while (bits >= 5)
+            {
+                bits -= 5;
+                token.Append(TokenAlphabet[(buffer >> bits) & 31]);
+            }
+            buffer &= (1 << bits) - 1;
         }
-        return new string(characters);
+
+        if (bits > 0)
+        {
+            token.Append(TokenAlphabet[(buffer << (5 - bits)) & 31]);
+        }
+        return token.ToString();
     }
 
     public static string FormatToken(string token)
     {
-        return $"{token[..4]}-{token[4..8]}-{token[8..12]}-{token[12..16]}";
+        return string.Join("-", Enumerable.Range(0, (token.Length + 3) / 4).Select(index =>
+            token.Substring(index * 4, Math.Min(4, token.Length - index * 4))));
     }
 
     private static string CreateUniqueToken()
@@ -79,11 +90,15 @@ public sealed class ShareServer : IDisposable
 
     public string BuildUrl(string host)
     {
-        string scheme = UseHttps ? "https" : "http";
+        if (string.IsNullOrEmpty(CertificateFingerprint))
+        {
+            throw new InvalidOperationException("请先启动 HTTPS 服务再生成访问地址");
+        }
+
         string urlHost = host.Contains(':') && !host.StartsWith('[')
             ? $"[{host}]"
             : host;
-        return $"{scheme}://{urlHost}:{Port}/{Token}/";
+        return $"https://{urlHost}:{Port}/{Token}/#cert={CertificateFingerprint}";
     }
 
     public int Start(int startPort)
@@ -93,11 +108,8 @@ public sealed class ShareServer : IDisposable
             return Port;
         }
 
-        if (UseHttps)
-        {
-            _certificate?.Dispose();
-            _certificate = CreateCertificate();
-        }
+        _certificate?.Dispose();
+        _certificate = CreateCertificate();
 
         for (int port = startPort; port < startPort + 50; port++)
         {
@@ -180,21 +192,18 @@ public sealed class ShareServer : IDisposable
                 client.ReceiveTimeout = 15000;
                 client.SendTimeout = 30000;
 
-                if (UseHttps)
+                tlsStream = new SslStream(stream, false);
+                stream = tlsStream;
+                try
                 {
-                    tlsStream = new SslStream(stream, false);
-                    stream = tlsStream;
-                    try
-                    {
-                        await tlsStream.AuthenticateAsServerAsync(
-                            _certificate!, false,
-                            SslProtocols.Tls12 | SslProtocols.Tls13, false);
-                    }
-                    catch (Exception ex) when (ex is AuthenticationException or IOException)
-                    {
-                        _log.Report($"[TLS 握手失败] {remote} {ex.Message}");
-                        return;
-                    }
+                    await tlsStream.AuthenticateAsServerAsync(
+                        _certificate!, false,
+                        SslProtocols.Tls12 | SslProtocols.Tls13, false);
+                }
+                catch (Exception ex) when (ex is AuthenticationException or IOException)
+                {
+                    _log.Report($"[TLS 握手失败] {remote} {ex.Message}");
+                    return;
                 }
 
                 await ProcessRequestAsync(stream, remote, remoteIp, cancellationToken);

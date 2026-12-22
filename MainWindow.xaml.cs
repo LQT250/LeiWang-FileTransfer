@@ -227,8 +227,7 @@ public partial class MainWindow : Window
                 }
             }
 
-            var server = new ShareServer(
-                servingDirectory, HttpsCheckBox.IsChecked == true, _sendLogProgress);
+            var server = new ShareServer(servingDirectory, _sendLogProgress);
             int actualPort = server.Start(requestedPort);
             _server = server;
             _sharedDirectory = servingDirectory;
@@ -237,7 +236,7 @@ public partial class MainWindow : Window
 
             StopButton.IsEnabled = true;
             SendStatusTextBlock.Text = $"运行中  |  端口 {actualPort}  |  等待对方访问";
-            LogSend($"[成功] {(server.UseHttps ? "HTTPS" : "HTTP")} 服务已启动，监听 0.0.0.0:{actualPort}（支持所有本机网卡访问）");
+            LogSend($"[成功] HTTPS 服务已启动，监听 0.0.0.0:{actualPort}（支持所有本机网卡访问）");
         }
         catch (Exception ex)
         {
@@ -246,6 +245,7 @@ public partial class MainWindow : Window
             CleanupTempDirectory();
             SendStatusTextBlock.Text = "启动失败";
             TokenTextBlock.Text = "—";
+            FingerprintTextBox.Text = "—";
             LogSend($"[启动失败] {ex.Message}");
             MessageBox.Show(this, $"无法启动服务：\n{ex.Message}", "启动失败",
                 MessageBoxButton.OK, MessageBoxImage.Error);
@@ -292,6 +292,7 @@ public partial class MainWindow : Window
         _currentShareUrl = string.Empty;
         UrlTextBlock.Text = wasRunning ? "已停止" : "尚未启动";
         TokenTextBlock.Text = "—";
+        FingerprintTextBox.Text = "—";
         StartButton.IsEnabled = true;
         StopButton.IsEnabled = false;
         if (wasRunning)
@@ -333,6 +334,7 @@ public partial class MainWindow : Window
         _currentShareUrl = _server.BuildUrl(ip);
         UrlTextBlock.Text = _currentShareUrl;
         TokenTextBlock.Text = ShareServer.FormatToken(_server.Token);
+        FingerprintTextBox.Text = _server.CertificateFingerprint;
     }
 
     private void RegenerateToken_Click(object sender, RoutedEventArgs e)
@@ -348,6 +350,19 @@ public partial class MainWindow : Window
         UpdateShareUrl();
         SendStatusTextBlock.Text = "已生成新凭证，请重新复制访问地址";
         LogSend("[凭证] 已生成新凭证，旧凭证已立即失效");
+    }
+
+    private void CopyFingerprint_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null || string.IsNullOrEmpty(_server.CertificateFingerprint))
+        {
+            MessageBox.Show(this, "请先启动传输服务。", "尚未启动",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        Clipboard.SetText(_server.CertificateFingerprint);
+        LogSend("[复制] 已复制 SHA-256 证书指纹");
     }
 
     private void CopyUrl_Click(object sender, RoutedEventArgs e)
@@ -460,25 +475,36 @@ public partial class MainWindow : Window
         bool hasScheme = host.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                          host.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
         int port;
+        string fingerprint;
 
         if (hasScheme)
         {
             if (!Uri.TryCreate(host, UriKind.Absolute, out Uri? address) ||
-                (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps) ||
-                string.IsNullOrWhiteSpace(address.Host))
+                address.Scheme != Uri.UriSchemeHttps || string.IsNullOrWhiteSpace(address.Host))
             {
-                MessageBox.Show(this, "完整地址格式无效，应类似 https://192.168.10.1:8000/凭证/", "地址错误",
+                MessageBox.Show(this, "请粘贴以 https:// 开头的最新完整地址；当前版本已强制使用 HTTPS。", "地址错误",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return null;
             }
 
-            ReceiveHttpsCheckBox.IsChecked = address.Scheme == Uri.UriSchemeHttps;
+            try
+            {
+                fingerprint = ReceiverService.GetCertificateFingerprint(address);
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(this, ex.Message, "缺少证书指纹",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return null;
+            }
+
             host = address.Host;
             port = address.Port;
             HostTextBox.Text = host;
             ReceivePortTextBox.Text = port.ToString();
             string[] segments = address.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
             TokenTextBox.Text = segments.Length > 0 ? Uri.UnescapeDataString(segments[0]) : string.Empty;
+            ReceiveFingerprintTextBox.Text = fingerprint;
         }
         else
         {
@@ -494,19 +520,29 @@ public partial class MainWindow : Window
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return null;
             }
+            fingerprint = ReceiveFingerprintTextBox.Text.Trim()
+                .Replace(":", string.Empty, StringComparison.Ordinal)
+                .Replace("-", string.Empty, StringComparison.Ordinal)
+                .Replace(" ", string.Empty, StringComparison.Ordinal)
+                .ToUpperInvariant();
         }
 
         string token = TokenTextBox.Text.Trim().Replace("-", string.Empty, StringComparison.Ordinal);
-        if (string.IsNullOrWhiteSpace(token))
+        if (token.Length != 26)
         {
-            MessageBox.Show(this, "请输入发送端凭证，或直接粘贴发送端复制的完整地址。", "需要访问凭证",
+            MessageBox.Show(this, "请输入发送端的 26 位凭证，或直接粘贴最新完整地址。", "需要访问凭证",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+        if (fingerprint.Length != 64 || fingerprint.Any(character => !Uri.IsHexDigit(character)))
+        {
+            MessageBox.Show(this, "请输入发送端的 64 位 SHA-256 证书指纹，或直接粘贴最新完整地址。", "需要证书指纹",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return null;
         }
 
         string urlHost = host.Contains(':') && !host.StartsWith('[') ? $"[{host}]" : host;
-        string scheme = ReceiveHttpsCheckBox.IsChecked == true ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
-        string url = $"{scheme}://{urlHost}:{port}/{Uri.EscapeDataString(token)}/";
+        string url = $"https://{urlHost}:{port}/{Uri.EscapeDataString(token)}/#cert={fingerprint}";
         if (!Uri.TryCreate(url, UriKind.Absolute, out _))
         {
             MessageBox.Show(this, "发送端地址格式无效。", "地址错误",
@@ -560,8 +596,8 @@ public partial class MainWindow : Window
                 ReceiveStatusTextBlock.Text = "连接失败";
                 LogReceive($"[连接失败] {ex.Message}");
                 MessageBox.Show(this,
-                    $"{ex.Message}\n\n请检查：\n1. 发送端是否已启动\n2. IP、端口和凭证是否正确\n" +
-                    "3. 两端是否处于同一网段\n4. 防火墙是否已放行\n5. 是否因凭证连续错误被临时封禁",
+                    $"{ex.Message}\n\n请检查：\n1. 发送端是否已启动\n2. IP、端口、凭证和证书指纹是否正确\n" +
+                    "3. 两端是否处于同一网段\n4. 防火墙是否已放行\n5. 是否使用最新完整地址\n6. 是否因凭证连续错误被临时封禁",
                     "连接失败", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             return false;
@@ -579,20 +615,11 @@ public partial class MainWindow : Window
         if (host.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
             host.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            if (!Uri.TryCreate(host, UriKind.Absolute, out Uri? address) ||
-                string.IsNullOrWhiteSpace(address.Host))
+            if (GetBaseUrl() is null)
             {
-                MessageBox.Show(this, "发送端完整地址格式无效。", "地址错误",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-
-            ReceiveHttpsCheckBox.IsChecked = address.Scheme == Uri.UriSchemeHttps;
-            host = address.Host;
-            HostTextBox.Text = host;
-            ReceivePortTextBox.Text = address.Port.ToString();
-            string[] segments = address.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            TokenTextBox.Text = segments.Length > 0 ? Uri.UnescapeDataString(segments[0]) : string.Empty;
+            host = HostTextBox.Text.Trim();
         }
 
         if (string.IsNullOrWhiteSpace(host))

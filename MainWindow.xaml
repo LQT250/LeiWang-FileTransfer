@@ -284,8 +284,8 @@
                                         Margin="0,0,12,0" Click="AddFirewallRule_Click" />
                                 <CheckBox x:Name="ZipCheckBox" Content="传输前自动打包为 ZIP（小文件较多时推荐）"
                                           VerticalAlignment="Center" Margin="0,0,14,0" />
-                                <CheckBox x:Name="HttpsCheckBox" Content="HTTPS 加密传输（推荐，启动时生效）"
-                                          IsChecked="True" VerticalAlignment="Center" />
+                                <TextBlock Text="全程强制 HTTPS 加密" Foreground="{StaticResource AccentBrush}"
+                                           VerticalAlignment="Center" />
                             </WrapPanel>
                         </StackPanel>
                     </Border>
@@ -316,7 +316,20 @@
                                 <Button Content="重新生成凭证（旧凭证立即失效）" Style="{StaticResource ButtonStyle}"
                                         Click="RegenerateToken_Click" />
                             </WrapPanel>
-                            <TextBlock Text="请把完整访问地址发给接收端；对方可直接粘贴，或手动输入 IP、端口和凭证。HTTPS 使用自签名证书，浏览器提示证书警告属于正常现象。"
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="证书指纹（SHA-256）" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Grid.Column="1" x:Name="FingerprintTextBox" Text="—" IsReadOnly="True"
+                                         Style="{StaticResource TextBoxStyle}" FontFamily="Consolas" FontSize="11"
+                                         Margin="0,0,8,0" />
+                                <Button Grid.Column="2" Content="复制指纹" Style="{StaticResource ButtonStyle}"
+                                        Margin="0" Click="CopyFingerprint_Click" />
+                            </Grid>
+                            <TextBlock Text="请把完整访问地址发给接收端，地址已包含 128 位凭证和证书指纹；也可手动输入 IP、端口、凭证和指纹。浏览器提示自签名证书警告属于正常现象。"
                                        Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
@@ -371,16 +384,26 @@
                                 <TextBox x:Name="ReceivePortTextBox" Text="8000" Width="80"
                                          Style="{StaticResource TextBoxStyle}" Margin="0,0,10,0" />
                                 <TextBlock Text="凭证" Style="{StaticResource FieldLabelStyle}" />
-                                <TextBox x:Name="TokenTextBox" Width="180" Style="{StaticResource TextBoxStyle}"
-                                         Margin="0,0,10,0" ToolTip="输入发送端显示的 16 位凭证，连字符可省略" />
-                                <CheckBox x:Name="ReceiveHttpsCheckBox" Content="HTTPS" IsChecked="True"
-                                          VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <TextBox x:Name="TokenTextBox" Width="240" Style="{StaticResource TextBoxStyle}"
+                                         Margin="0,0,10,0" ToolTip="输入发送端显示的 26 位凭证，连字符可省略" />
+                                <TextBlock Text="强制 HTTPS" Foreground="{StaticResource AccentBrush}"
+                                           VerticalAlignment="Center" Margin="0,0,12,0" />
                                 <Button x:Name="ConnectButton" Content="连接并浏览文件" Style="{StaticResource PrimaryButtonStyle}"
                                         Click="Connect_Click" />
                                 <Button x:Name="ScanButton" Content="扫描端口 8000–8049" Style="{StaticResource ButtonStyle}"
                                         Click="ScanPorts_Click" />
                             </WrapPanel>
-                            <TextBlock Text="可将发送端复制的完整地址直接粘贴到“发送端 IP”，端口和凭证会自动识别；也可分别手动填写。"
+                            <Grid Margin="0,4,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="证书指纹" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Grid.Column="1" x:Name="ReceiveFingerprintTextBox"
+                                         Style="{StaticResource TextBoxStyle}" FontFamily="Consolas" FontSize="11"
+                                         ToolTip="首次连接必须提供发送端完整地址中的 SHA-256 证书指纹" />
+                            </Grid>
+                            <TextBlock Text="将发送端完整地址粘贴到“发送端 IP”，端口、凭证和证书指纹会自动识别；手动连接时四项均需填写。"
                                        Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>

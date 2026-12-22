@@ -38,7 +38,7 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 
 **Receiver**
 
-- Paste the complete credential-bearing address for automatic parsing, enter IP/port/credential separately, or scan ports 8000–8049
+- Paste the complete credential-and-certificate address for automatic parsing, enter IP/port/credential/fingerprint separately, or scan ports 8000–8049
 - Browse the sender's folder tree; double-click a folder to enter, a file to download
 - Download selected items, or everything in the current folder (recursive)
 - Live progress and speed, cancellable at any time
@@ -47,8 +47,8 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 
 **Transfer**
 
-- Encrypted HTTPS by default, with optional HTTP fallback; no third-party service or account
-- The receiver must supply the sender's 16-character random credential; regenerating it immediately invalidates the old one
+- Mandatory HTTPS with SHA-256 certificate pinning to verify the sender; no third-party service or account
+- The receiver must supply the sender's 26-character random credential (128 bits of entropy); regenerating it immediately invalidates the old one
 - Sender is read-only; any path outside the shared folder is rejected with 403
 - Chinese file and folder names fully supported
 
@@ -58,7 +58,7 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 
 ### 1. Download and install (recommended)
 
-Grab `LeiWang-Installer.exe` (a few hundred KB, no runtime needed) from the [Releases](../../releases) page. Running it automatically downloads the latest version, installs it, and offers checkboxes for desktop / Start-menu shortcuts. The installer UI is Chinese; the checkboxes mean: desktop shortcut, Start-menu shortcut, run after install.
+Grab `LeiWang-Installer.exe` (a small online downloader, no runtime needed) from the [Releases](../../releases) page. Its Chinese wizard follows Welcome → Options → Confirm → Download & Install → Finish. After confirmation it downloads the latest version and offers desktop / Start-menu shortcuts and an option to run the app after installation.
 
 ### 2. Or download the ZIP manually
 
@@ -100,9 +100,9 @@ A Thunderbolt cable carries PCIe traffic, so using it as an Ethernet link is rou
 
 ### 5. Transfer
 
-1. On the **sender**, open the first tab, choose the folder, keep HTTPS enabled, and click "开始传输服务" (start service)
-2. Click "复制访问地址" (copy address) — you get something like `https://192.168.10.1:8000/7K9M2X8W4P6TQ3NZ/`; the first path segment is the access credential
-3. On the **receiver**, open the second tab and paste the complete address into "发送端 IP" (sender IP). IP, port and credential are recognized automatically. Then click "连接并浏览文件" (connect and browse); manual entry also works
+1. On the **sender**, open the first tab, choose the folder, and click "开始传输服务" (start service). HTTPS is mandatory and plaintext fallback is not available
+2. Click "复制访问地址" (copy address) — you get an address like `https://192.168.10.1:8000/credential/#cert=certificate-fingerprint`, containing a 26-character credential and a 64-character SHA-256 fingerprint
+3. On the **receiver**, open the second tab and paste the complete address into "发送端 IP" (sender IP). IP, port, credential and fingerprint are recognized automatically. Then click "连接并浏览文件" (connect and browse); manual entry of all four values also works
 4. Select files and click "下载选中" (download selected), or "下载当前全部" (download all)
 5. Alternatively, open the complete address in any phone or tablet browser — no app needed on that device. See the FAQ for the expected self-signed-certificate warning
 6. To revoke an address, click "重新生成凭证" (regenerate credential) on the sender and share the new address
@@ -147,8 +147,9 @@ LeiWangCSharp/
 ├─ LeiWang.csproj        WPF project (net8.0-windows, win-x64)
 ├─ App.xaml(.cs)         Entry point and global exception logging
 ├─ MainWindow.xaml(.cs)  Main window: sender and receiver tabs
-├─ ShareServer.cs        Sender HTTP/HTTPS server, random credentials and downloads
+├─ ShareServer.cs        Sender mandatory-HTTPS server, random credentials and downloads
 ├─ RateLimiter.cs        Per-IP credential failure tracking and temporary blocking
+├─ Installer/            Online downloader and traditional setup wizard
 ├─ ReceiverService.cs    Receiver-side directory parsing and recursive download
 ├─ NetworkService.cs     Adapter enumeration, static IP, firewall rules, size formatting
 └─ app.ico               Application icon
@@ -156,24 +157,25 @@ LeiWangCSharp/
 
 ## How it works
 
-1. The sender starts a minimal HTTP/HTTPS server on a `TcpListener`, implementing only `GET` and `HEAD`:
+1. The sender starts a minimal mandatory-HTTPS server on a `TcpListener`, implementing only `GET` and `HEAD`:
    - the first path segment is a random credential; missing or incorrect credentials always return 404 before any content is exposed
    - directory requests return a generated HTML file listing
    - file requests return the file with `Content-Disposition` preserving the original (Chinese) filename
    - every authenticated request validates that the resolved path stays inside the shared folder
-2. With HTTPS enabled, the sender creates an RSA 2048-bit self-signed certificate at startup and encrypts connections with TLS 1.2 / 1.3. The certificate is released when the service stops.
-3. The receiver fetches that HTML with `HttpClient` (system proxy disabled), parses the links, and downloads on demand — streaming straight to disk, so memory use is independent of file size.
-4. Both sides are plain desktop processes: no cloud service or account system. Closing the app stops all access.
+2. The sender creates an RSA 2048-bit self-signed certificate at startup and encrypts connections with TLS 1.2 / 1.3. The certificate is released when the service stops.
+3. The complete address carries the certificate's SHA-256 fingerprint in its `#cert=` fragment, which is never sent to the server. The receiver pins this fingerprint, accepts only the matching certificate, and keeps validating it during subsequent folder and file downloads.
+4. The receiver fetches that HTML with `HttpClient` (system proxy disabled), parses the links, and downloads on demand — streaming straight to disk, so memory use is independent of file size.
+5. Both sides are plain desktop processes: no cloud service or account system. Closing the app stops all access.
 
 ## Security
 
 **Run it only on networks you trust** — home, an office LAN, or two machines joined by a cable.
 
-- Credentials come from the operating system's cryptographic RNG: 16 Crockford Base32 characters provide 80 bits of entropy (about `1.2 × 10^24` possibilities). Credentials are not repeated during the app's lifetime, and regeneration immediately revokes the old one
+- Credentials come from the operating system's cryptographic RNG: 16 random bytes are encoded as 26 Crockford Base32 characters, providing 128 bits of entropy (about `3.4 × 10^38` possibilities). Credentials are not repeated during the app's lifetime, and regeneration immediately revokes the old one
 - Missing or incorrect credentials always return 404. Five consecutive failures from one source IP block it for 15 minutes; successful authentication resets the counter. High entropy plus throttling makes brute-force guessing impractical
-- HTTPS uses an RSA 2048-bit self-signed certificate with TLS 1.2 / 1.3. It encrypts traffic but does not prove machine identity; exchange the complete address through a trusted channel and keep its credential private
-- Disabling HTTPS falls back to plaintext HTTP
-- Do not forward the port to the public internet; use trusted networks only
+- HTTPS is mandatory, using an RSA 2048-bit self-signed certificate with TLS 1.2 / 1.3; plaintext HTTP fallback is unavailable
+- The receiver pins the sender's SHA-256 certificate fingerprint from the complete address, protecting against passive eavesdropping and active man-in-the-middle impersonation. Restarting the service creates a new certificate, so always copy the latest address
+- Exchange the complete address through a trusted channel and keep its credential private. Do not forward the port to the public internet; use trusted networks only
 - Click "停止服务" (stop service) when you are done
 
 ---
@@ -213,7 +215,7 @@ The app tries the next 50 ports automatically; the port actually in use is shown
 
 **The browser warns about an untrusted certificate or a non-private connection?**
 
-HTTPS uses a self-signed certificate generated on the sender, so a browser cannot validate it through a public certificate authority. This warning is expected and does not itself mean the files were altered. After confirming that the address came from your sender, choose "Advanced → Proceed". The app's receiver supports this certificate automatically.
+HTTPS uses a self-signed certificate generated on the sender, so a browser cannot validate it through a public certificate authority. This warning is expected and does not itself mean the files were altered. After confirming that the address came from your sender, choose "Advanced → Proceed". The app's receiver does not blanket-ignore certificate warnings: it accepts only the SHA-256 fingerprint specified in the complete address and rejects a mismatch.
 
 **The credential returns 404, or a newly regenerated address will not connect?**
 
