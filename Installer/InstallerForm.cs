@@ -23,6 +23,7 @@ public sealed class InstallerForm : Form
     private readonly Button _backButton;
     private readonly Button _nextButton;
     private readonly Button _cancelButton;
+    private readonly bool _offline;
     private CancellationTokenSource _cancellation;
     private int _pageIndex;
     private bool _installing;
@@ -55,11 +56,12 @@ public sealed class InstallerForm : Form
         };
         _pageSubtitle = new Label
         {
-            Text = "在线下载并安装最新版本",
+            Text = InstallEngine.HasEmbeddedPayload ? "离线安装，无需联网" : "在线下载并安装最新版本",
             Location = new Point(24, 50),
             AutoSize = true,
             ForeColor = Color.DimGray
         };
+        _offline = InstallEngine.HasEmbeddedPayload;
         Controls.Add(_pageTitle);
         Controls.Add(_pageSubtitle);
 
@@ -74,8 +76,10 @@ public sealed class InstallerForm : Form
         welcomePage.Controls.Add(new Label
         {
             Text = "雷网文件传输让你在两台 Windows 电脑之间直接传输文件。\r\n\r\n" +
-                   "本向导将从 GitHub 下载最新版程序并安装到这台电脑。\r\n" +
-                   "安装过程中需要保持网络连接。\r\n\r\n单击“下一步”继续。",
+                   (_offline
+                       ? "本安装包已内置完整程序，安装全程不需要网络。\r\n"
+                       : "本向导将从 GitHub 下载最新版程序并安装到这台电脑。\r\n安装过程中需要保持网络连接。\r\n") +
+                   "\r\n单击“下一步”继续。",
             Location = new Point(34, 28),
             Size = new Size(530, 180)
         });
@@ -146,7 +150,7 @@ public sealed class InstallerForm : Form
         var progressPage = new Panel { Dock = DockStyle.Fill };
         _status = new Label
         {
-            Text = "正在准备下载…",
+            Text = _offline ? "正在准备安装…" : "正在准备下载…",
             Location = new Point(28, 38),
             Size = new Size(540, 54)
         };
@@ -157,7 +161,7 @@ public sealed class InstallerForm : Form
         };
         progressPage.Controls.Add(new Label
         {
-            Text = "正在下载并安装最新版本，请稍候。",
+            Text = _offline ? "正在解压并安装，请稍候。" : "正在下载并安装最新版本，请稍候。",
             Location = new Point(28, 143),
             AutoSize = true,
             ForeColor = Color.DimGray
@@ -223,7 +227,8 @@ public sealed class InstallerForm : Form
         switch (index)
         {
             case 0:
-                SetPageText("欢迎使用雷网文件传输", "在线下载并安装最新版本");
+                SetPageText("欢迎使用雷网文件传输",
+                    _offline ? "离线安装，无需联网" : "在线下载并安装最新版本");
                 _backButton.Enabled = false;
                 _nextButton.Text = "下一步 >";
                 _nextButton.Enabled = true;
@@ -237,20 +242,24 @@ public sealed class InstallerForm : Form
                 _cancelButton.Enabled = true;
                 break;
             case 2:
-                SetPageText("准备安装", "确认以下设置，然后单击“安装”开始下载");
+                SetPageText("准备安装",
+                    _offline ? "确认以下设置，然后单击“安装”开始安装" : "确认以下设置，然后单击“安装”开始下载");
                 _summary.Text =
                     "安装位置：\r\n" + InstallEngine.GetInstallDirectory(_pathBox.Text.Trim()) + "\r\n\r\n" +
                     "桌面快捷方式：" + YesNo(_desktopShortcut.Checked) + "\r\n" +
                     "开始菜单快捷方式：" + YesNo(_startMenuShortcut.Checked) + "\r\n" +
                     "完成后运行程序：" + YesNo(_launchAfterInstall.Checked) + "\r\n\r\n" +
-                    "程序将从 GitHub Releases 下载最新版本。";
+                    (_offline
+                        ? "程序已内置在本安装包中，安装过程无需网络。"
+                        : "程序将从 GitHub Releases 下载最新版本。");
                 _backButton.Enabled = true;
                 _nextButton.Text = "安装";
                 _nextButton.Enabled = true;
                 _cancelButton.Enabled = true;
                 break;
             case 3:
-                SetPageText("正在安装", "下载、解压和安装均由向导自动完成");
+                SetPageText("正在安装",
+                    _offline ? "解压和安装均由向导自动完成，全程无需联网" : "下载、解压和安装均由向导自动完成");
                 _backButton.Enabled = false;
                 _nextButton.Enabled = false;
                 _cancelButton.Enabled = true;
@@ -347,7 +356,7 @@ public sealed class InstallerForm : Form
         _optionsStatus.Text = string.Empty;
         _progress.Style = ProgressBarStyle.Blocks;
         _progress.Value = 0;
-        _status.Text = "正在准备下载…";
+        _status.Text = _offline ? "正在准备安装…" : "正在准备下载…";
         _cancellation = new CancellationTokenSource();
 
         try
@@ -384,7 +393,10 @@ public sealed class InstallerForm : Form
         {
             _optionsStatus.Text = "上次安装失败：" + ex.Message;
             MessageBox.Show(this,
-                "安装失败：\n" + ex.Message + "\n\n也可以直接在浏览器打开 Releases 页面手动下载压缩包。",
+                "安装失败：\n" + ex.Message +
+                (_offline
+                    ? "\n\n请确认安装位置可写，然后重新运行本安装包。"
+                    : "\n\n也可以直接在浏览器打开 Releases 页面手动下载压缩包。"),
                 "安装失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
             if (!_closeWhenCancelled)
             {

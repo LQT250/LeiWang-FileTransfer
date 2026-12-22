@@ -56,9 +56,11 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 
 ## Quick start
 
-### 1. Download and install (recommended)
+### 1. Download and install (recommended: offline setup)
 
-Grab `LeiWang-Installer.exe` (a small online downloader, no runtime needed) from the [Releases](../../releases) page. Its Chinese wizard follows Welcome → Options → Confirm → Download & Install → Finish. After confirmation it downloads the latest version and offers desktop / Start-menu shortcuts and an option to run the app after installation.
+Grab `LeiWang-Offline-Setup.exe` (about 70 MB) from the [Releases](../../releases) page. **The complete program is bundled inside this exe, so it installs without any network access** — ideal for machines that cannot reach GitHub or have unstable connections. Its Chinese wizard follows Welcome → Options → Confirm → Install → Finish, and offers desktop / Start-menu shortcuts.
+
+If your network is fine and you prefer a tiny download, use `LeiWang-Installer.exe` instead (about 120 KB online downloader); it fetches the latest version from GitHub during installation.
 
 ### 2. Or download the ZIP manually
 
@@ -149,7 +151,7 @@ LeiWangCSharp/
 ├─ MainWindow.xaml(.cs)  Main window: sender and receiver tabs
 ├─ ShareServer.cs        Sender mandatory-HTTPS server, random credentials and downloads
 ├─ RateLimiter.cs        Per-IP credential failure tracking and temporary blocking
-├─ Installer/            Online downloader and traditional setup wizard
+├─ Installer/            Setup wizard (offline bundled build / tiny online downloader)
 ├─ ReceiverService.cs    Receiver-side directory parsing and recursive download
 ├─ NetworkService.cs     Adapter enumeration, static IP, firewall rules, size formatting
 └─ app.ico               Application icon
@@ -227,9 +229,9 @@ HTTPS uses a self-signed certificate generated on the sender, so a browser canno
 
 Self-contained unsigned executables are often flagged heuristically. You can build it yourself from source with the commands above, or point people at this repository so they can verify the origin.
 
-**Installer download is slow or fails?**
+**Cannot reach GitHub, or the installer download is slow?**
 
-The installer downloads the app from GitHub Releases, which can be slow or blocked on some networks (notably in mainland China). Retry a few times, or download `LeiWang-Windows64.zip` manually from the Releases page and extract it.
+Use `LeiWang-Offline-Setup.exe` instead: the complete program is bundled inside it, so once you have that single file it **installs with no network access at all** and never contacts GitHub. Only the tiny `LeiWang-Installer.exe` (online downloader) requires a connection.
 
 ---
 

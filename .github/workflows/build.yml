@@ -35,7 +35,7 @@ jobs:
           -p:PublishSingleFile=false
           -o publish/雷网文件传输
 
-      - name: Publish installer
+      - name: Publish installer (online)
         run: dotnet publish Installer/LeiWangInstaller.csproj -c Release -o publish/installer
 
       - name: Normalize installer asset name
@@ -49,6 +49,13 @@ jobs:
           -DestinationPath LeiWang-Windows64.zip
           -CompressionLevel Optimal
 
+      - name: Publish installer (offline, embeds the package)
+        run: >
+          dotnet publish Installer/LeiWangInstaller.csproj -c Release
+          -p:AssemblyName=LeiWang-Offline-Setup
+          -p:PayloadZip="${{ github.workspace }}\LeiWang-Windows64.zip"
+          -o publish/offline
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -56,12 +63,14 @@ jobs:
           path: |
             LeiWang-Windows64.zip
             publish/installer/LeiWang-Installer.exe
+            publish/offline/LeiWang-Offline-Setup.exe
 
       - name: Create Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            publish/offline/LeiWang-Offline-Setup.exe
             LeiWang-Windows64.zip
             publish/installer/LeiWang-Installer.exe
           generate_release_notes: true

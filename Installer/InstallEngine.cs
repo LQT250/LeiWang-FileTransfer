@@ -14,6 +14,13 @@ public static class InstallEngine
     public const string RepoUrl = "https://github.com/LQT250/LeiWang-FileTransfer";
     private const string AppExeName = "雷网文件传输.exe";
     private const string AppFolderName = "雷网文件传输";
+    private const string EmbeddedPayloadName = "LeiWang.Payload.zip";
+
+    /// <summary>离线安装包内嵌了完整程序，安装过程不需要网络。</summary>
+    public static bool HasEmbeddedPayload
+    {
+        get { return typeof(InstallEngine).Assembly.GetManifestResourceStream(EmbeddedPayloadName) != null; }
+    }
 
     public static string GetInstallDirectory(string installRoot)
     {
@@ -59,7 +66,16 @@ public static class InstallEngine
 
         try
         {
-            await DownloadAsync(tempZip, log, percent, cancellationToken);
+            if (HasEmbeddedPayload)
+            {
+                Emit(log, "正在读取内置安装包，无需联网…");
+                await ExtractEmbeddedPayloadAsync(tempZip, percent, cancellationToken);
+                Emit(log, "安装包读取完成。");
+            }
+            else
+            {
+                await DownloadAsync(tempZip, log, percent, cancellationToken);
+            }
 
             Emit(log, "正在解压…");
             percent?.Report(0);
@@ -132,6 +148,35 @@ public static class InstallEngine
             throw new InvalidOperationException("快捷方式创建失败：" + linkPath);
         }
         Emit(log, "已创建快捷方式：" + linkPath);
+    }
+
+    private static async Task ExtractEmbeddedPayloadAsync(
+        string destination, IProgress<int> percent, CancellationToken cancellationToken)
+    {
+        using (Stream source = typeof(InstallEngine).Assembly.GetManifestResourceStream(EmbeddedPayloadName))
+        {
+            if (source == null)
+            {
+                throw new InvalidOperationException("安装包内容缺失，请重新下载安装程序。");
+            }
+
+            long total = source.Length;
+            using (var target = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+            {
+                byte[] buffer = new byte[81920];
+                long copied = 0;
+                int read;
+                while ((read = await source.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
+                {
+                    await target.WriteAsync(buffer, 0, read, cancellationToken);
+                    copied += read;
+                    if (total > 0)
+                    {
+                        percent?.Report((int)(copied * 100 / total));
+                    }
+                }
+            }
+        }
     }
 
     private static async Task DownloadAsync(

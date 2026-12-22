@@ -54,9 +54,11 @@ Windows 10 / 11 · .NET 8 · WPF · MIT License · 无需 Python、无需安装�
 
 ## 快速开始
 
-### 1. 下载并安装（推荐）
+### 1. 下载并安装（推荐：离线安装包）
 
-到 [Releases](../../releases) 页面下载 `LeiWang-Installer.exe`（小型在线下载器，无需安装运行库）。打开后按「欢迎 → 安装选项 → 确认 → 下载安装 → 完成」向导操作；确认安装后自动下载最新版，并可勾选创建桌面 / 开始菜单快捷方式。
+到 [Releases](../../releases) 页面下载 `LeiWang-Offline-Setup.exe`（约 70 MB）。**完整程序已打包在这个 exe 里，下载一次后断网也能安装**，适合访问不了 GitHub 或网络不稳定的电脑。打开后按「欢迎 → 安装选项 → 确认 → 安装 → 完成」向导操作，可勾选创建桌面 / 开始菜单快捷方式，安装后即可直接使用。
+
+如果网络正常、希望安装包体积更小，也可以改用 `LeiWang-Installer.exe`（约 120 KB 的在线下载器），它会在安装时联网从 GitHub 拉取最新版。
 
 ### 2. 或者手动下载压缩包
 
@@ -144,7 +146,7 @@ LeiWangCSharp/
 ├─ MainWindow.xaml(.cs)  主界面：发送端 / 接收端两个页签
 ├─ ShareServer.cs        发送端强制 HTTPS 服务、随机凭证与目录/文件下载
 ├─ RateLimiter.cs        按来源 IP 统计凭证失败并临时封禁
-├─ Installer/            在线下载器与传统安装向导
+├─ Installer/            安装向导（离线内置版 / 小体积在线下载版）
 ├─ ReceiverService.cs    接收端目录解析与递归下载
 ├─ NetworkService.cs     网卡枚举、静态 IP、防火墙规则、大小格式化
 └─ app.ico               程序图标
@@ -222,9 +224,9 @@ HTTPS 使用发送端本机生成的自签名证书，浏览器无法通过公�
 
 自包含发布的未签名 exe 常被启发式引擎误判。可以自行按上面的命令从源码编译，或把本仓库地址附在说明里供对方核对。
 
-**安装器下载很慢或失败？**
+**访问不了 GitHub，或者安装器下载很慢？**
 
-安装器从 GitHub Releases 下载程序，国内网络可能较慢或失败。可以多重试几次，或直接用浏览器到 Releases 页面手动下载 `LeiWang-Windows64.zip` 完整解压使用。
+请改用 `LeiWang-Offline-Setup.exe`：完整程序已经内置在这个安装包里，只要下载到这一个文件，之后**断网也能安装**，安装过程不会再访问 GitHub。只有在使用小体积的 `LeiWang-Installer.exe`（在线下载器）时才需要联网。
 
 ---
 

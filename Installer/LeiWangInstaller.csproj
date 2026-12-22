@@ -7,11 +7,16 @@
     <RootNamespace>LeiWang.Installer</RootNamespace>
     <AssemblyName>雷网文件传输-安装器</AssemblyName>
     <ApplicationIcon>..\app.ico</ApplicationIcon>
-    <Version>2.2.0</Version>
-    <Description>雷网文件传输下载安装器：自动下载最新版并创建快捷方式</Description>
+    <Version>2.3.0</Version>
+    <Description>雷网文件传输安装程序：支持离线安装并创建快捷方式</Description>
     <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <PayloadZip Condition="'$(PayloadZip)' == ''"></PayloadZip>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+  <!-- 传入 PayloadZip 时把完整程序压缩包嵌入安装器，生成无需联网的离线安装包。 -->
+  <ItemGroup Condition="'$(PayloadZip)' != ''">
+    <EmbeddedResource Include="$(PayloadZip)" LogicalName="LeiWang.Payload.zip" />
   </ItemGroup>
 </Project>
