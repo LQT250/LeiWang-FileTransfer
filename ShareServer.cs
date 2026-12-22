@@ -358,42 +358,222 @@ public sealed class ShareServer : IDisposable
             Encoding.ASCII.GetBytes(normalized), Encoding.ASCII.GetBytes(expectedToken));
     }
 
+    private const string FolderIconSvg =
+        "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 7.5A2.5 2.5 0 0 1 5.5 5h4l2 2h7A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z\"/></svg>";
+    private const string FileIconSvg =
+        "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3v5h5\"/></svg>";
+    private const string BackIconSvg =
+        "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 5l-7 7 7 7\"/></svg>";
+
+    private const string DirectoryPageCss = """
+        :root { color-scheme: light dark; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; min-height: 100%; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+            color: #16233d;
+            background: #edf3ff;
+            -webkit-font-smoothing: antialiased;
+            padding: clamp(14px, 4vw, 44px) clamp(12px, 3vw, 32px);
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+        .aurora {
+            position: fixed; inset: -10%; z-index: -1; pointer-events: none;
+            background:
+                radial-gradient(42% 50% at 12% 16%, rgba(79,169,255,.55), transparent 70%),
+                radial-gradient(46% 54% at 88% 10%, rgba(142,123,255,.46), transparent 70%),
+                radial-gradient(42% 46% at 80% 88%, rgba(255,138,204,.40), transparent 70%),
+                radial-gradient(46% 50% at 14% 90%, rgba(69,224,190,.42), transparent 70%),
+                linear-gradient(160deg, #e9f2ff 0%, #f4eeff 52%, #e9fbf4 100%);
+            filter: blur(6px) saturate(1.1);
+            animation: drift 22s ease-in-out infinite alternate;
+        }
+        @keyframes drift {
+            from { transform: translate3d(-1.5%, -1%, 0) scale(1.02); }
+            to { transform: translate3d(1.5%, 1.5%, 0) scale(1.06); }
+        }
+        @media (prefers-reduced-motion: reduce) { .aurora { animation: none; } }
+        .glass {
+            max-width: 1020px; margin: 0 auto; padding: clamp(18px, 2.6vw, 30px);
+            border-radius: 32px;
+            background: linear-gradient(180deg, rgba(255,255,255,.78), rgba(255,255,255,.56));
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+            backdrop-filter: blur(28px) saturate(180%);
+            border: 1px solid rgba(255,255,255,.85);
+            box-shadow: 0 26px 60px rgba(43,76,134,.18), inset 0 1px 0 rgba(255,255,255,.92);
+        }
+        header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+        .logo {
+            width: 48px; height: 48px; border-radius: 15px; flex: none;
+            display: grid; place-items: center;
+            color: #fff; font-size: 22px; font-weight: 700;
+            background: linear-gradient(135deg, #4fa9ff, #0a6cff 55%, #4b5cf6);
+            box-shadow: 0 10px 22px rgba(10,108,255,.35), inset 0 1px 0 rgba(255,255,255,.55);
+        }
+        .titles { min-width: 0; flex: 1 1 240px; }
+        h1 { margin: 0; font-size: clamp(19px, 2.4vw, 23px); font-weight: 650; letter-spacing: .2px; }
+        .path { margin: 4px 0 0; font-size: 13px; color: #6b7890; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+        .chip {
+            padding: 6px 12px; border-radius: 999px; font-size: 12px; color: #45536e;
+            background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.8);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+            -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+            white-space: nowrap;
+        }
+        .chip.tls { color: #0a6cff; font-weight: 600; }
+        .list { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
+        .item {
+            display: flex; align-items: center; gap: 12px;
+            padding: 11px 14px; border-radius: 17px;
+            color: #16233d; text-decoration: none;
+            background: rgba(255,255,255,.42);
+            border: 1px solid rgba(255,255,255,.66);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 4px 12px rgba(43,76,134,.05);
+            transition: background .2s ease, transform .2s ease, box-shadow .2s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .item:hover {
+            background: rgba(255,255,255,.82);
+            transform: translateY(-1px);
+            box-shadow: 0 12px 26px rgba(43,76,134,.16), inset 0 1px 0 rgba(255,255,255,.9);
+        }
+        .item:active { transform: translateY(0) scale(.995); }
+        .item:focus-visible { outline: 2px solid #0a6cff; outline-offset: 2px; }
+        .icon {
+            width: 38px; height: 38px; border-radius: 12px; flex: none;
+            display: grid; place-items: center; color: #fff;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 6px 14px rgba(43,76,134,.18);
+        }
+        .icon svg { width: 20px; height: 20px; display: block; }
+        .icon.folder { background: linear-gradient(140deg, #6dc4ff, #0a6cff); }
+        .icon.file { background: linear-gradient(140deg, #a7b6d0, #6b7c9c); }
+        .icon.back { background: linear-gradient(140deg, #b7a6ff, #6a5cf6); }
+        .name { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .meta { flex: none; font-size: 12px; color: #6b7890; white-space: nowrap; }
+        .meta.download { color: #0a6cff; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(10,108,255,.10); }
+        .empty { text-align: center; color: #6b7890; font-size: 13px; padding: 34px 10px; border-radius: 18px; background: rgba(255,255,255,.32); border: 1px dashed rgba(255,255,255,.85); }
+        footer { margin-top: 20px; text-align: center; font-size: 12px; color: #6b7890; }
+        @media (max-width: 600px) {
+            .glass { border-radius: 24px; }
+            .item { padding: 10px 12px; gap: 10px; }
+            .icon { width: 34px; height: 34px; border-radius: 11px; }
+            .meta { display: none; }
+            .meta.download { display: inline-flex; }
+        }
+        @media (prefers-color-scheme: dark) {
+            body { color: #eaf1ff; background: #0b1220; }
+            .aurora { filter: blur(6px) saturate(1.1) brightness(.62); }
+            .glass { background: linear-gradient(180deg, rgba(30,41,64,.74), rgba(22,31,49,.56)); border-color: rgba(255,255,255,.18); box-shadow: 0 26px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.22); }
+            .path, .meta, footer, .empty { color: #9aabc8; }
+            .chip { color: #c7d5ee; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); }
+            .chip.tls { color: #6fb2ff; }
+            .item { color: #eaf1ff; background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+            .item:hover { background: rgba(255,255,255,.15); box-shadow: 0 12px 26px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.18); }
+            .meta.download { color: #6fb2ff; background: rgba(111,178,255,.16); }
+            .empty { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.18); }
+        }
+        """;
+
     private async Task SendDirectoryAsync(
         Stream stream, string directory, string decodedPath,
         bool headOnly, CancellationToken cancellationToken)
     {
         var directoryInfo = new DirectoryInfo(directory);
+        List<DirectoryInfo> directories = directoryInfo
+            .EnumerateDirectories()
+            .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        List<FileInfo> files = directoryInfo
+            .EnumerateFiles()
+            .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        long totalBytes = 0;
+        foreach (FileInfo file in files)
+        {
+            try
+            {
+                totalBytes += file.Length;
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
+        string displayPath = decodedPath == "/" ? "共享根目录" : decodedPath;
         var html = new StringBuilder();
         html.Append("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">");
         html.Append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
-        html.Append($"<title>雷网文件传输 - {WebUtility.HtmlEncode(decodedPath)}</title>");
-        html.Append("<style>body{font-family:'Microsoft YaHei UI',sans-serif;margin:40px;color:#344054;background:#f3f5f7}");
-        html.Append("main{max-width:1000px;margin:auto;background:white;border:1px solid #e4e7ec;border-radius:8px;padding:24px}");
-        html.Append("h1{font-size:22px;color:#101828}a{display:block;padding:11px 8px;color:#245bdb;text-decoration:none;border-bottom:1px solid #eef2f6}");
-        html.Append("a:hover{background:#f8fafc}.muted{color:#667085;font-size:13px}</style></head><body><main>");
-        html.Append($"<h1>共享文件</h1><p class=\"muted\">当前路径：{WebUtility.HtmlEncode(decodedPath)}</p>");
+        html.Append("<meta name=\"color-scheme\" content=\"light dark\">");
+        html.Append("<title>雷网文件传输 - ").Append(WebUtility.HtmlEncode(decodedPath)).Append("</title>");
+        html.Append("<style>").Append(DirectoryPageCss).Append("</style></head><body>");
+        html.Append("<div class=\"aurora\" aria-hidden=\"true\"></div>");
+        html.Append("<main class=\"glass\"><header>");
+        html.Append("<div class=\"logo\" aria-hidden=\"true\">雷</div>");
+        html.Append("<div class=\"titles\"><h1>共享文件</h1>");
+        html.Append("<p class=\"path\">当前路径：").Append(WebUtility.HtmlEncode(displayPath)).Append("</p></div>");
+        html.Append("<div class=\"chips\">");
+        html.Append("<span class=\"chip\">").Append(directories.Count).Append(" 个文件夹</span>");
+        html.Append("<span class=\"chip\">").Append(files.Count).Append(" 个文件 · ")
+            .Append(NetworkService.HumanSize(totalBytes)).Append("</span>");
+        html.Append("<span class=\"chip tls\">HTTPS 加密</span>");
+        html.Append("</div></header><nav class=\"list\">");
 
         if (decodedPath != "/")
         {
-            html.Append("<a href=\"../\">返回上级目录</a>");
+            html.Append("<a class=\"item\" href=\"../\">");
+            html.Append("<span class=\"icon back\" aria-hidden=\"true\">").Append(BackIconSvg).Append("</span>");
+            html.Append("<span class=\"name\">返回上级目录</span>");
+            html.Append("<span class=\"meta\">上一级</span>");
+            html.Append("</a>");
         }
 
-        foreach (DirectoryInfo item in directoryInfo.EnumerateDirectories().OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+        foreach (DirectoryInfo item in directories)
         {
             string href = Uri.EscapeDataString(item.Name) + "/";
-            html.Append($"<a href=\"{href}\">[文件夹] {WebUtility.HtmlEncode(item.Name)}</a>");
+            html.Append("<a class=\"item\" href=\"").Append(href).Append("\">");
+            html.Append("<span class=\"icon folder\" aria-hidden=\"true\">").Append(FolderIconSvg).Append("</span>");
+            html.Append("<span class=\"name\">").Append(WebUtility.HtmlEncode(item.Name)).Append("</span>");
+            html.Append("<span class=\"meta\">文件夹</span>");
+            html.Append("</a>");
         }
 
-        foreach (FileInfo item in directoryInfo.EnumerateFiles().OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+        foreach (FileInfo item in files)
         {
             string href = Uri.EscapeDataString(item.Name);
-            html.Append(
-                $"<a href=\"{href}\">{WebUtility.HtmlEncode(item.Name)} " +
-                $"<span class=\"muted\">{NetworkService.HumanSize(item.Length)}</span></a>"
-            );
+            string size;
+            try
+            {
+                size = NetworkService.HumanSize(item.Length);
+            }
+            catch (IOException)
+            {
+                size = "大小未知";
+            }
+            catch (UnauthorizedAccessException)
+            {
+                size = "大小未知";
+            }
+            html.Append("<a class=\"item\" href=\"").Append(href).Append("\">");
+            html.Append("<span class=\"icon file\" aria-hidden=\"true\">").Append(FileIconSvg).Append("</span>");
+            html.Append("<span class=\"name\">").Append(WebUtility.HtmlEncode(item.Name)).Append("</span>");
+            html.Append("<span class=\"meta\">").Append(size).Append("</span>");
+            html.Append("<span class=\"meta download\">下载</span>");
+            html.Append("</a>");
         }
 
-        html.Append("</main></body></html>");
+        if (directories.Count == 0 && files.Count == 0)
+        {
+            html.Append("<div class=\"empty\">这个文件夹是空的</div>");
+        }
+
+        html.Append("</nav><footer>雷网文件传输 · 局域网直连 · 传输全程强制 HTTPS</footer></main></body></html>");
         byte[] body = Encoding.UTF8.GetBytes(html.ToString());
         await WriteHeadersAsync(stream, 200, "text/html; charset=utf-8", body.Length, null, cancellationToken);
         if (!headOnly)

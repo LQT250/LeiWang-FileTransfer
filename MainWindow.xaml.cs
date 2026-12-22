@@ -3,9 +3,11 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using Microsoft.Win32;
 
 namespace LeiWang;
@@ -935,6 +937,57 @@ public partial class MainWindow : Window
         }
         textBox.AppendText(message + Environment.NewLine);
         textBox.ScrollToEnd();
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        ApplyRoundedWindowCorners();
+    }
+
+    private void ApplyRoundedWindowCorners()
+    {
+        try
+        {
+            IntPtr handle = new WindowInteropHelper(this).Handle;
+            if (handle == IntPtr.Zero)
+            {
+                return;
+            }
+            int preference = 2; // DWMWCP_ROUND：Windows 11 圆角，旧系统会忽略该属性
+            _ = DwmSetWindowAttribute(handle, 33, ref preference, sizeof(int));
+        }
+        catch
+        {
+            // 圆角只影响观感，失败时保持系统默认窗口样式。
+        }
+    }
+
+    private void MinimizeWindow_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void MaximizeWindow_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    private void CloseWindow_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    private void MainWindow_StateChanged(object sender, EventArgs e)
+    {
+        if (MaximizeGlyph is null)
+        {
+            return;
+        }
+        MaximizeGlyph.Text = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
     }
 
     protected override void OnClosing(CancelEventArgs e)

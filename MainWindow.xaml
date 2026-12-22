@@ -2,91 +2,289 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="雷网文件传输 - 局域网直连"
-        Width="1120" Height="830" MinWidth="980" MinHeight="760"
+        Width="1120" Height="840" MinWidth="980" MinHeight="800"
         WindowStartupLocation="CenterScreen"
-        Background="#F3F5F7" FontFamily="Microsoft YaHei UI" FontSize="13"
-        TextElement.Foreground="#344054" SnapsToDevicePixels="True">
+        WindowStyle="None" ResizeMode="CanResize"
+        Background="#EDF3FF" FontFamily="Microsoft YaHei UI" FontSize="13"
+        TextElement.Foreground="#2B3A55" SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        StateChanged="MainWindow_StateChanged">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" CornerRadius="0"
+                      GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
     <Window.Resources>
-        <SolidColorBrush x:Key="WindowBrush" Color="#F3F5F7" />
-        <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="SurfaceAltBrush" Color="#F8FAFC" />
-        <SolidColorBrush x:Key="TextBrush" Color="#101828" />
-        <SolidColorBrush x:Key="SecondaryTextBrush" Color="#475467" />
-        <SolidColorBrush x:Key="MutedTextBrush" Color="#667085" />
-        <SolidColorBrush x:Key="BorderBrush" Color="#E4E7EC" />
-        <SolidColorBrush x:Key="StrongBorderBrush" Color="#D0D5DD" />
-        <SolidColorBrush x:Key="AccentBrush" Color="#245BDB" />
-        <SolidColorBrush x:Key="AccentSoftBrush" Color="#EAF1FF" />
-        <SolidColorBrush x:Key="DangerBrush" Color="#B42318" />
+        <!-- ===== 色板：液态玻璃（Liquid Glass）===== -->
+        <SolidColorBrush x:Key="TextBrush" Color="#16233D" />
+        <SolidColorBrush x:Key="SecondaryTextBrush" Color="#45536E" />
+        <SolidColorBrush x:Key="MutedTextBrush" Color="#6B7890" />
+        <SolidColorBrush x:Key="BorderBrush" Color="#66FFFFFF" />
+        <SolidColorBrush x:Key="StrongBorderBrush" Color="#99FFFFFF" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#0A6CFF" />
+        <SolidColorBrush x:Key="AccentSoftBrush" Color="#2E0A6CFF" />
+        <SolidColorBrush x:Key="DangerBrush" Color="#D9362B" />
+        <SolidColorBrush x:Key="SurfaceBrush" Color="#B8FFFFFF" />
+        <SolidColorBrush x:Key="SurfaceAltBrush" Color="#80FFFFFF" />
 
+        <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#4FA9FF" Offset="0" />
+            <GradientStop Color="#0A6CFF" Offset="0.55" />
+            <GradientStop Color="#4B5CF6" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GlassBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#D9FFFFFF" Offset="0" />
+            <GradientStop Color="#A6FFFFFF" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GlassBorderBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#F2FFFFFF" Offset="0" />
+            <GradientStop Color="#59FFFFFF" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="FieldBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#99FFFFFF" Offset="0" />
+            <GradientStop Color="#73FFFFFF" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="FieldBorderBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#D9FFFFFF" Offset="0" />
+            <GradientStop Color="#66FFFFFF" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="PrimaryGradientBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#4FB0FF" Offset="0" />
+            <GradientStop Color="#1F7BFF" Offset="0.5" />
+            <GradientStop Color="#0A63F0" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="DangerBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#73FFDAD6" Offset="0" />
+            <GradientStop Color="#40FFC4BD" Offset="1" />
+        </LinearGradientBrush>
+
+        <!-- ===== 玻璃卡片 ===== -->
         <Style x:Key="CardStyle" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="Background" Value="{StaticResource GlassBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource GlassBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="12,9" />
-            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="CornerRadius" Value="24" />
+            <Setter Property="Padding" Value="15,9" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="32" ShadowDepth="7" Direction="270"
+                                      Opacity="0.14" Color="#2B4C86" />
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="Margin" Value="0,0,0,9" />
+            <Setter Property="Margin" Value="2,0,0,6" />
         </Style>
         <Style x:Key="MutedTextStyle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
             <Setter Property="FontSize" Value="12" />
+            <Setter Property="LineHeight" Value="18" />
         </Style>
         <Style x:Key="FieldLabelStyle" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,8,0" />
             <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
         </Style>
+
+        <!-- ===== 玻璃输入框 ===== -->
         <Style x:Key="TextBoxStyle" TargetType="TextBox">
-            <Setter Property="MinHeight" Value="34" />
-            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="12,2" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource StrongBorderBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Background" Value="{StaticResource FieldBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource FieldBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CaretBrush" Value="{StaticResource TextBrush}" />
-        </Style>
-        <Style x:Key="ComboBoxStyle" TargetType="ComboBox">
-            <Setter Property="MinHeight" Value="34" />
-            <Setter Property="Padding" Value="7,4" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource StrongBorderBrush}" />
-        </Style>
-        <Style x:Key="ButtonStyle" TargetType="Button">
-            <Setter Property="MinHeight" Value="34" />
-            <Setter Property="Padding" Value="14,6" />
-            <Setter Property="Margin" Value="0,0,8,0" />
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource StrongBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}" />
+            <Setter Property="SelectionBrush" Value="#590A6CFF" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="FieldBorder" CornerRadius="13"
+                                Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="4" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              RecognizesAccessKey="True" />
+                                SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}"
+                                          VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
+                                          Focusable="False" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.86" />
-                                <Setter Property="BorderBrush" Value="#98A2B3" />
+                                <Setter TargetName="FieldBorder" Property="Background" Value="#B3FFFFFF" />
                             </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.72" />
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="FieldBorder" Property="Background" Value="#E6FFFFFF" />
+                                <Setter TargetName="FieldBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="FieldBorder" Property="Effect">
+                                    <Setter.Value>
+                                        <DropShadowEffect BlurRadius="12" ShadowDepth="0" Opacity="0.26" Color="#0A6CFF" />
+                                    </Setter.Value>
+                                </Setter>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.42" />
+                                <Setter TargetName="FieldBorder" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- ===== 玻璃下拉框 ===== -->
+        <Style x:Key="ComboBoxItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="ItemBorder" CornerRadius="9" Background="Transparent"
+                                Padding="{TemplateBinding Padding}" Margin="2,1">
+                            <ContentPresenter VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              ContentStringFormat="{TemplateBinding ContentStringFormat}"
+                                              ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#2E0A6CFF" />
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#3D0A6CFF" />
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="12,0,32,0" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Background" Value="{StaticResource FieldBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource FieldBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource ComboBoxItemStyle}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleButton" Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="ToggleBorder" CornerRadius="13"
+                                                Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                BorderThickness="{Binding BorderThickness, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                SnapsToDevicePixels="True" />
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ToggleBorder" Property="Background" Value="#B3FFFFFF" />
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="ToggleBorder" Property="Background" Value="#E6FFFFFF" />
+                                                <Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                              Margin="{TemplateBinding Padding}"
+                                              VerticalAlignment="Center" HorizontalAlignment="Left"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                            <Path x:Name="Arrow" Data="M 0 0 L 4.5 4.5 L 9 0"
+                                  Stroke="{StaticResource SecondaryTextBrush}" StrokeThickness="1.6"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,1,14,0" />
+                            <Popup x:Name="PART_Popup" Placement="Bottom"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+                                <Border x:Name="DropDownBorder" Margin="0,5,0,0"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                        MaxHeight="320" CornerRadius="16" Background="#F2FFFFFF"
+                                        BorderBrush="#E6FFFFFF" BorderThickness="1" Padding="4">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="24" ShadowDepth="6" Direction="270"
+                                                          Opacity="0.22" Color="#2B4C86" />
+                                    </Border.Effect>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== 玻璃胶囊按钮 ===== -->
+        <Style x:Key="ButtonStyle" TargetType="Button">
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="16,7" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Background" Value="{StaticResource FieldBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource FieldBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="ShadowHost" CornerRadius="18"
+                                    Background="{TemplateBinding Background}"
+                                    Effect="{TemplateBinding Effect}" />
+                            <Border x:Name="ButtonBorder" CornerRadius="18" Background="Transparent"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    SnapsToDevicePixels="True">
+                                <Grid>
+                                    <Border x:Name="Sheen" CornerRadius="17" Background="#FFFFFF" Opacity="0" />
+                                    <ContentPresenter x:Name="ContentSite"
+                                                      Margin="{TemplateBinding Padding}"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      RecognizesAccessKey="True"
+                                                      TextElement.Foreground="{TemplateBinding Foreground}" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Sheen" Property="Opacity" Value="0.30" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Sheen" Property="Opacity" Value="0.48" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
                                 <Setter Property="Cursor" Value="Arrow" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -95,85 +293,279 @@
             </Setter>
         </Style>
         <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ButtonStyle}">
-            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Background" Value="{StaticResource PrimaryGradientBrush}" />
             <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="#59FFFFFF" />
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="16" ShadowDepth="5" Direction="270"
+                                      Opacity="0.36" Color="#2F7BFF" />
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource ButtonStyle}">
+            <Setter Property="Background" Value="{StaticResource DangerBackgroundBrush}" />
             <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
-            <Setter Property="BorderBrush" Value="#FDA29B" />
+            <Setter Property="BorderBrush" Value="#99FF8A80" />
         </Style>
-        <Style x:Key="TabItemStyle" TargetType="TabItem">
-            <Setter Property="Padding" Value="24,9" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-            <Setter Property="Background" Value="#E9EDF2" />
-            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+
+        <!-- ===== 标题栏按钮 ===== -->
+        <Style x:Key="TitleBarButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Margin" Value="2,0,0,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="TabBorder" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                                CornerRadius="4,4,0,0" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"
-                                              VerticalAlignment="Center" />
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BarButtonBorder" CornerRadius="10" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="#EAF1FF" />
-                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="#245BDB" />
-                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TabBorder" Property="Opacity" Value="0.86" />
+                                <Setter TargetName="BarButtonBorder" Property="Background" Value="#26000000" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BarButtonBorder" Property="Background" Value="#40000000" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="CloseBarButtonStyle" TargetType="Button" BasedOn="{StaticResource TitleBarButtonStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BarButtonBorder" CornerRadius="10" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BarButtonBorder" Property="Background" Value="#E81123" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BarButtonBorder" Property="Background" Value="#C50F1F" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- ===== iOS 风格拨动开关 ===== -->
+        <Style x:Key="SwitchStyle" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent" VerticalAlignment="Center">
+                            <Border x:Name="Track" Width="40" Height="23" CornerRadius="11.5"
+                                    Background="#4D7C8CA5" BorderBrush="#4DFFFFFF" BorderThickness="1"
+                                    VerticalAlignment="Center">
+                                <Ellipse x:Name="Knob" Width="18" Height="18" Fill="#FFFFFF"
+                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0">
+                                    <Ellipse.Effect>
+                                        <DropShadowEffect BlurRadius="5" ShadowDepth="1" Direction="270" Opacity="0.28" />
+                                    </Ellipse.Effect>
+                                </Ellipse>
+                            </Border>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"
+                                              RecognizesAccessKey="True"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="Knob" Property="Margin" Value="0,0,2,0" />
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Track" Property="Opacity" Value="0.88" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== 液态玻璃分段标签页 ===== -->
+        <Style x:Key="TabItemStyle" TargetType="TabItem">
+            <Setter Property="Padding" Value="22,7" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="TabBorder" CornerRadius="14" Background="Transparent"
+                                BorderBrush="Transparent" BorderThickness="1"
+                                Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabBorder" Property="Background" Value="#66FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="TabBorder" Property="Background" Value="#F2FFFFFF" />
+                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="#E6FFFFFF" />
+                                <Setter TargetName="TabBorder" Property="Effect">
+                                    <Setter.Value>
+                                        <DropShadowEffect BlurRadius="10" ShadowDepth="2" Direction="270"
+                                                          Opacity="0.16" Color="#2B4C86" />
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="GlassTabControlStyle" TargetType="TabControl">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Border HorizontalAlignment="Left" CornerRadius="17"
+                                    Background="#73FFFFFF" BorderBrush="{StaticResource GlassBorderBrush}"
+                                    BorderThickness="1" Padding="3">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270"
+                                                      Opacity="0.10" Color="#2B4C86" />
+                                </Border.Effect>
+                                <TabPanel IsItemsHost="True" Background="Transparent" />
+                            </Border>
+                            <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1"
+                                              ContentSource="SelectedContent" Margin="0,6,0,0" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== 玻璃文件列表 ===== -->
         <Style x:Key="DataGridStyle" TargetType="DataGrid">
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="RowBackground" Value="Transparent" />
+            <Setter Property="AlternatingRowBackground" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="GridLinesVisibility" Value="Horizontal" />
-            <Setter Property="HorizontalGridLinesBrush" Value="#EEF2F6" />
+            <Setter Property="HorizontalGridLinesBrush" Value="#14000000" />
             <Setter Property="VerticalGridLinesBrush" Value="Transparent" />
-            <Setter Property="RowHeight" Value="32" />
+            <Setter Property="RowHeight" Value="34" />
+            <Setter Property="ColumnHeaderHeight" Value="34" />
+            <Setter Property="RowHeaderWidth" Value="0" />
             <Setter Property="HeadersVisibility" Value="Column" />
             <Setter Property="SelectionUnit" Value="FullRow" />
             <Setter Property="CanUserAddRows" Value="False" />
             <Setter Property="CanUserDeleteRows" Value="False" />
+            <Setter Property="CanUserResizeRows" Value="False" />
             <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="EnableRowVirtualization" Value="True" />
         </Style>
         <Style x:Key="DataGridHeaderStyle" TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Padding" Value="10,8" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="BorderBrush" Value="#1F000000" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridColumnHeader">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="DataGridCellStyle" TargetType="DataGridCell">
-            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Padding" Value="12,0" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
-        </Style>
-        <Style x:Key="DataGridRowStyle" TargetType="DataGridRow">
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              ContentStringFormat="{TemplateBinding ContentStringFormat}"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
-                </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
                     <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="DataGridRowStyle" TargetType="DataGridRow">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridRow">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="10" Margin="0,1"
+                                SnapsToDevicePixels="True">
+                            <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}"
+                                                    SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#59FFFFFF" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#A6FFFFFF" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ===== 运行日志 ===== -->
         <Style x:Key="LogStyle" TargetType="TextBox" BasedOn="{StaticResource TextBoxStyle}">
             <Setter Property="IsReadOnly" Value="True" />
             <Setter Property="AcceptsReturn" Value="True" />
@@ -182,60 +574,212 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="FontFamily" Value="Consolas" />
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Background" Value="#FCFCFD" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Background" Value="#66FFFFFF" />
+            <Setter Property="Foreground" Value="#33445F" />
             <Setter Property="VerticalContentAlignment" Value="Top" />
         </Style>
+
+        <!-- ===== 玻璃进度条 ===== -->
+        <Style x:Key="GlassProgressStyle" TargetType="ProgressBar">
+            <Setter Property="Height" Value="10" />
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="100" />
+            <Setter Property="Foreground" Value="{StaticResource AccentGradientBrush}" />
+            <Setter Property="Background" Value="#1F5878A8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid>
+                            <Border x:Name="PART_Track" CornerRadius="5" Background="{TemplateBinding Background}" />
+                            <Border x:Name="PART_Indicator" CornerRadius="5"
+                                    Background="{TemplateBinding Foreground}" HorizontalAlignment="Left" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== 状态条 ===== -->
         <Style x:Key="StatusBorderStyle" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="Background" Value="#66FFFFFF" />
+            <Setter Property="BorderBrush" Value="#99FFFFFF" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="14,7" />
+        </Style>
+
+        <!-- ===== 细滚动条 ===== -->
+        <Style x:Key="SlimThumbStyle" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="ThumbBorder" CornerRadius="4" Background="#597C8CA5" Margin="2" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThumbBorder" Property="Background" Value="#997C8CA5" />
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="ThumbBorder" Property="Background" Value="#CC6B7B95" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Width" Value="10" />
+            <Setter Property="MinWidth" Value="10" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Opacity="0"
+                                                  Focusable="False" IsTabStop="False" />
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource SlimThumbStyle}" OverridesDefaultStyle="True" />
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Opacity="0"
+                                                  Focusable="False" IsTabStop="False" />
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Orientation" Value="Horizontal">
+                                <Setter Property="Width" Value="Auto" />
+                                <Setter Property="Height" Value="10" />
+                                <Setter Property="MinHeight" Value="10" />
+                                <Setter TargetName="PART_Track" Property="Orientation" Value="Horizontal" />
+                                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
-
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="68" />
-            <RowDefinition Height="1" />
+            <RowDefinition Height="46" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}">
-            <Grid Margin="22,10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Border Width="38" Height="38" CornerRadius="4" Background="{StaticResource AccentBrush}"
-                        VerticalAlignment="Center">
-                    <TextBlock Text="雷" Foreground="White" FontSize="20" FontWeight="Bold"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="雷网文件传输" FontSize="19" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextBrush}" />
-                    <TextBlock Text="局域网 / 网线 / 雷电线直连" FontSize="11"
-                               Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-                <Border Grid.Column="2" Background="{StaticResource SurfaceAltBrush}" CornerRadius="4"
-                        Padding="12,6" VerticalAlignment="Center">
-                    <TextBlock Text="发送端  +  接收端" Foreground="{StaticResource SecondaryTextBrush}" />
-                </Border>
-            </Grid>
-        </Border>
-        <Border Grid.Row="1" Background="{StaticResource BorderBrush}" />
+        <!-- ===== 极光背景（液态玻璃的折射底色）===== -->
+        <Grid Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True">
+            <Rectangle>
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#E8F1FF" Offset="0" />
+                        <GradientStop Color="#F2ECFF" Offset="0.5" />
+                        <GradientStop Color="#E8FBF3" Offset="1" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <Ellipse HorizontalAlignment="Left" VerticalAlignment="Top" Width="720" Height="720" Margin="-220,-300,0,0">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#C24FA9FF" Offset="0" />
+                        <GradientStop Color="#004FA9FF" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse HorizontalAlignment="Right" VerticalAlignment="Top" Width="660" Height="660" Margin="0,-240,-180,0">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#B38E7BFF" Offset="0" />
+                        <GradientStop Color="#008E7BFF" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="580" Height="580" Margin="0,0,-150,-260">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#99FF8ACC" Offset="0" />
+                        <GradientStop Color="#00FF8ACC" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse HorizontalAlignment="Left" VerticalAlignment="Bottom" Width="640" Height="640" Margin="-200,0,0,-280">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#9945E0BE" Offset="0" />
+                        <GradientStop Color="#0045E0BE" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse HorizontalAlignment="Center" VerticalAlignment="Center" Width="460" Height="460" Margin="140,-60,0,0">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#4DFFC56E" Offset="0" />
+                        <GradientStop Color="#00FFC56E" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+        </Grid>
 
-        <TabControl Grid.Row="2" x:Name="MainTabs" Margin="16,10,16,12"
-                    Background="Transparent" BorderThickness="0">
+        <!-- ===== 标题栏 ===== -->
+        <Grid Grid.Row="0" Margin="20,0,10,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border Width="30" Height="30" CornerRadius="9" VerticalAlignment="Center"
+                    Background="{StaticResource AccentGradientBrush}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="14" ShadowDepth="3" Direction="270"
+                                      Opacity="0.45" Color="#2F7BFF" />
+                </Border.Effect>
+                <TextBlock Text="雷" Foreground="White" FontSize="15" FontWeight="Bold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                <TextBlock Text="雷网文件传输" FontSize="15" FontWeight="SemiBold"
+                           Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="局域网 / 网线 / 雷电线直连" FontSize="11"
+                           Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center"
+                           Margin="12,2,0,0" />
+            </StackPanel>
+            <Border Grid.Column="2" CornerRadius="13" Background="#7AFFFFFF"
+                    BorderBrush="#B3FFFFFF" BorderThickness="1" Padding="12,5"
+                    VerticalAlignment="Center" Margin="0,0,6,0">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="7" Height="7" Fill="#30D158" VerticalAlignment="Center" />
+                    <TextBlock Text="发送端  +  接收端" FontSize="12"
+                               Foreground="{StaticResource SecondaryTextBrush}" Margin="7,0,0,0"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button Style="{StaticResource TitleBarButtonStyle}" Click="MinimizeWindow_Click" ToolTip="最小化">
+                    <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" />
+                </Button>
+                <Button Style="{StaticResource TitleBarButtonStyle}" Click="MaximizeWindow_Click" ToolTip="最大化 / 还原">
+                    <TextBlock x:Name="MaximizeGlyph" Text="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" />
+                </Button>
+                <Button Style="{StaticResource CloseBarButtonStyle}" Click="CloseWindow_Click" ToolTip="关闭">
+                    <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===== 主内容 ===== -->
+        <TabControl Grid.Row="1" x:Name="MainTabs" Style="{StaticResource GlassTabControlStyle}"
+                    Margin="18,4,18,12">
             <TabItem Header="发送端" Style="{StaticResource TabItemStyle}">
-                <Grid Margin="0,10,0,0">
+                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" MinHeight="120" />
+                        <RowDefinition Height="*" MinHeight="110" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
@@ -253,7 +797,8 @@
                                 <Button Grid.Column="1" Content="浏览文件夹" Style="{StaticResource ButtonStyle}"
                                         Margin="8,0,12,0" Click="BrowseFolder_Click" />
                                 <CheckBox Grid.Column="2" x:Name="AutoStartCheckBox" Content="选择后自动启动"
-                                          IsChecked="True" VerticalAlignment="Center" />
+                                          Style="{StaticResource SwitchStyle}" IsChecked="True"
+                                          VerticalAlignment="Center" />
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -261,7 +806,7 @@
                     <Border Grid.Row="1" Style="{StaticResource CardStyle}">
                         <StackPanel>
                             <TextBlock Text="02  网络与端口" Style="{StaticResource SectionTitleStyle}" />
-                            <Grid Margin="0,0,0,8">
+                            <Grid Margin="0,0,0,5">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -274,7 +819,7 @@
                                 <Button Grid.Column="2" Content="刷新" Style="{StaticResource ButtonStyle}"
                                         Margin="8,0" Click="RefreshSendAdapters_Click" />
                                 <Button Grid.Column="3" Content="设置直连 IP（管理员）" Style="{StaticResource ButtonStyle}"
-                                        Click="ConfigureSendIp_Click" />
+                                        Margin="0" Click="ConfigureSendIp_Click" />
                             </Grid>
                             <WrapPanel>
                                 <TextBlock Text="服务端口" Style="{StaticResource FieldLabelStyle}" />
@@ -283,17 +828,17 @@
                                 <Button Content="放行防火墙端口（管理员）" Style="{StaticResource ButtonStyle}"
                                         Margin="0,0,12,0" Click="AddFirewallRule_Click" />
                                 <CheckBox x:Name="ZipCheckBox" Content="传输前自动打包为 ZIP（小文件较多时推荐）"
-                                          VerticalAlignment="Center" Margin="0,0,14,0" />
+                                          Style="{StaticResource SwitchStyle}" VerticalAlignment="Center"
+                                          Margin="0,0,14,0" />
                                 <TextBlock Text="全程强制 HTTPS 加密" Foreground="{StaticResource AccentBrush}"
-                                           VerticalAlignment="Center" />
+                                           FontWeight="Medium" VerticalAlignment="Center" />
                             </WrapPanel>
                         </StackPanel>
                     </Border>
-
                     <Border Grid.Row="2" Style="{StaticResource CardStyle}">
                         <StackPanel>
                             <TextBlock Text="03  传输服务" Style="{StaticResource SectionTitleStyle}" />
-                            <WrapPanel Margin="0,0,0,10">
+                            <WrapPanel Margin="0,0,0,8">
                                 <Button x:Name="StartButton" Content="开始传输服务" Style="{StaticResource PrimaryButtonStyle}"
                                         Click="StartServer_Click" />
                                 <Button x:Name="StopButton" Content="停止服务" Style="{StaticResource DangerButtonStyle}"
@@ -302,13 +847,14 @@
                                 <Button Content="浏览器自测" Style="{StaticResource ButtonStyle}" Click="LocalTest_Click" />
                                 <Button Content="打开共享文件夹" Style="{StaticResource ButtonStyle}" Click="OpenSharedFolder_Click" />
                             </WrapPanel>
-                            <TextBlock Text="对方电脑访问地址" FontWeight="SemiBold" Margin="0,0,0,5" />
-                            <Border Background="{StaticResource SurfaceAltBrush}" BorderBrush="{StaticResource BorderBrush}"
-                                    BorderThickness="1" CornerRadius="4" Padding="12,8" Margin="0,0,0,6">
+                            <TextBlock Text="对方电脑访问地址" FontWeight="SemiBold" Margin="2,0,0,5" />
+                            <Border Background="#59FFFFFF" BorderBrush="#80FFFFFF" BorderThickness="1"
+                                    CornerRadius="14" Padding="14,9" Margin="0,0,0,8">
                                 <TextBlock x:Name="UrlTextBlock" Text="尚未启动" FontFamily="Consolas" FontSize="16"
-                                           FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                                           FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"
+                                           TextTrimming="CharacterEllipsis" />
                             </Border>
-                            <WrapPanel Margin="0,0,0,6">
+                            <WrapPanel Margin="0,0,0,2">
                                 <TextBlock Text="访问凭证" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBlock x:Name="TokenTextBlock" Text="—" FontFamily="Consolas" FontSize="16"
                                            FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"
@@ -316,7 +862,7 @@
                                 <Button Content="重新生成凭证（旧凭证立即失效）" Style="{StaticResource ButtonStyle}"
                                         Click="RegenerateToken_Click" />
                             </WrapPanel>
-                            <Grid Margin="0,0,0,6">
+                            <Grid Margin="2,4,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -337,18 +883,22 @@
                     <Border Grid.Row="3" Style="{StaticResource CardStyle}">
                         <DockPanel>
                             <TextBlock Text="04  运行日志" Style="{StaticResource SectionTitleStyle}" DockPanel.Dock="Top" />
-                            <TextBox x:Name="SendLogTextBox" Style="{StaticResource LogStyle}" MinHeight="100" />
+                            <TextBox x:Name="SendLogTextBox" Style="{StaticResource LogStyle}" MinHeight="90" />
                         </DockPanel>
                     </Border>
                     <Border Grid.Row="4" Style="{StaticResource StatusBorderStyle}">
-                        <TextBlock x:Name="SendStatusTextBlock" Text="就绪  ·  请选择要传输的文件夹"
-                                   Style="{StaticResource MutedTextStyle}" />
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Fill="#30D158" VerticalAlignment="Center" />
+                            <TextBlock x:Name="SendStatusTextBlock" Text="就绪  ·  请选择要传输的文件夹"
+                                       Style="{StaticResource MutedTextStyle}" Margin="8,0,0,0"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
                     </Border>
                 </Grid>
             </TabItem>
 
             <TabItem Header="接收端" Style="{StaticResource TabItemStyle}">
-                <Grid Margin="0,10,0,0">
+                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -361,7 +911,7 @@
                     <Border Grid.Row="0" Style="{StaticResource CardStyle}">
                         <StackPanel>
                             <TextBlock Text="01  直连网络" Style="{StaticResource SectionTitleStyle}" />
-                            <Grid Margin="0,0,0,8">
+                            <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -374,9 +924,9 @@
                                 <Button Grid.Column="2" Content="刷新" Style="{StaticResource ButtonStyle}"
                                         Margin="8,0" Click="RefreshReceiveAdapters_Click" />
                                 <Button Grid.Column="3" Content="设置本机 IP（管理员）" Style="{StaticResource ButtonStyle}"
-                                        Click="ConfigureReceiveIp_Click" />
+                                        Margin="0" Click="ConfigureReceiveIp_Click" />
                             </Grid>
-                            <WrapPanel Margin="0,0,0,6">
+                            <WrapPanel Margin="0,0,0,4">
                                 <TextBlock Text="发送端 IP" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBox x:Name="HostTextBox" Text="192.168.10.1" Width="170"
                                          Style="{StaticResource TextBoxStyle}" Margin="0,0,10,0" />
@@ -387,13 +937,13 @@
                                 <TextBox x:Name="TokenTextBox" Width="240" Style="{StaticResource TextBoxStyle}"
                                          Margin="0,0,10,0" ToolTip="输入发送端显示的 26 位凭证，连字符可省略" />
                                 <TextBlock Text="强制 HTTPS" Foreground="{StaticResource AccentBrush}"
-                                           VerticalAlignment="Center" Margin="0,0,12,0" />
+                                           FontWeight="Medium" VerticalAlignment="Center" Margin="0,0,12,0" />
                                 <Button x:Name="ConnectButton" Content="连接并浏览文件" Style="{StaticResource PrimaryButtonStyle}"
                                         Click="Connect_Click" />
                                 <Button x:Name="ScanButton" Content="扫描端口 8000–8049" Style="{StaticResource ButtonStyle}"
                                         Click="ScanPorts_Click" />
                             </WrapPanel>
-                            <Grid Margin="0,4,0,6">
+                            <Grid Margin="2,0,0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -421,11 +971,10 @@
                                 <Button Grid.Column="1" Content="选择目录" Style="{StaticResource ButtonStyle}"
                                         Margin="8,0" Click="ChooseSaveDir_Click" />
                                 <Button Grid.Column="2" Content="打开保存目录" Style="{StaticResource ButtonStyle}"
-                                        Click="OpenSaveDir_Click" />
+                                        Margin="0" Click="OpenSaveDir_Click" />
                             </Grid>
                         </StackPanel>
                     </Border>
-
                     <Border Grid.Row="2" Style="{StaticResource CardStyle}">
                         <DockPanel>
                             <TextBlock Text="03  发送端文件列表" Style="{StaticResource SectionTitleStyle}" DockPanel.Dock="Top" />
@@ -437,19 +986,23 @@
                                 <Button Content="浏览器打开" Style="{StaticResource ButtonStyle}" Click="OpenInBrowser_Click" />
                             </WrapPanel>
                             <TextBlock x:Name="RemotePathTextBlock" Text="远程路径：未连接  ·  双击文件夹进入，双击文件下载"
-                                       Style="{StaticResource MutedTextStyle}" DockPanel.Dock="Top" Margin="0,0,0,7"
+                                       Style="{StaticResource MutedTextStyle}" DockPanel.Dock="Top" Margin="2,0,0,6"
                                        TextTrimming="CharacterEllipsis" />
-                            <DataGrid x:Name="FilesDataGrid" Style="{StaticResource DataGridStyle}" MinHeight="130"
-                                      AutoGenerateColumns="False" SelectionMode="Extended"
-                                      ColumnHeaderStyle="{StaticResource DataGridHeaderStyle}"
-                                      CellStyle="{StaticResource DataGridCellStyle}" RowStyle="{StaticResource DataGridRowStyle}"
-                                      MouseDoubleClick="FilesDataGrid_MouseDoubleClick">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="2*" />
-                                    <DataGridTextColumn Header="类型" Binding="{Binding Type}" Width="80" />
-                                    <DataGridTextColumn Header="远程地址" Binding="{Binding Url}" Width="3*" />
-                                </DataGrid.Columns>
-                            </DataGrid>
+                            <Border Background="#40FFFFFF" BorderBrush="#73FFFFFF" BorderThickness="1"
+                                    CornerRadius="14" Padding="4">
+                                <DataGrid x:Name="FilesDataGrid" Style="{StaticResource DataGridStyle}" MinHeight="60"
+                                          AutoGenerateColumns="False" SelectionMode="Extended"
+                                          ColumnHeaderStyle="{StaticResource DataGridHeaderStyle}"
+                                          CellStyle="{StaticResource DataGridCellStyle}"
+                                          RowStyle="{StaticResource DataGridRowStyle}"
+                                          MouseDoubleClick="FilesDataGrid_MouseDoubleClick">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="2*" />
+                                        <DataGridTextColumn Header="类型" Binding="{Binding Type}" Width="80" />
+                                        <DataGridTextColumn Header="远程地址" Binding="{Binding Url}" Width="3*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Border>
                         </DockPanel>
                     </Border>
 
@@ -462,8 +1015,7 @@
                                     <ColumnDefinition Width="280" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <ProgressBar x:Name="DownloadProgressBar" Minimum="0" Maximum="100" Height="8"
-                                             Foreground="{StaticResource AccentBrush}" Background="#EAECF0"
+                                <ProgressBar x:Name="DownloadProgressBar" Style="{StaticResource GlassProgressStyle}"
                                              VerticalAlignment="Center" Margin="0,0,10,0" />
                                 <TextBlock Grid.Column="1" x:Name="ProgressTextBlock" Text="0%"
                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -477,12 +1029,16 @@
                     <Border Grid.Row="4" Style="{StaticResource CardStyle}">
                         <DockPanel>
                             <TextBlock Text="05  运行日志" Style="{StaticResource SectionTitleStyle}" DockPanel.Dock="Top" />
-                            <TextBox x:Name="ReceiveLogTextBox" Style="{StaticResource LogStyle}" Height="54" />
+                            <TextBox x:Name="ReceiveLogTextBox" Style="{StaticResource LogStyle}" Height="50" />
                         </DockPanel>
                     </Border>
                     <Border Grid.Row="5" Style="{StaticResource StatusBorderStyle}">
-                        <TextBlock x:Name="ReceiveStatusTextBlock" Text="就绪  ·  请确认发送端已启动，然后连接并浏览文件"
-                                   Style="{StaticResource MutedTextStyle}" />
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Fill="#30D158" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ReceiveStatusTextBlock" Text="就绪  ·  请确认发送端已启动，然后连接并浏览文件"
+                                       Style="{StaticResource MutedTextStyle}" Margin="8,0,0,0"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
                     </Border>
                 </Grid>
             </TabItem>
