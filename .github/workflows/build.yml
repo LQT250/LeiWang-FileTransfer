@@ -24,10 +24,10 @@ jobs:
           dotnet-version: "8.0.x"
 
       - name: Restore dependencies
-        run: dotnet restore LeiWang.csproj
+        run: dotnet restore LeiWang.sln
 
       - name: Build
-        run: dotnet build LeiWang.csproj -c Release --no-restore
+        run: dotnet build LeiWang.sln -c Release --no-restore
 
       - name: Publish full directory
         run: >
@@ -35,22 +35,29 @@ jobs:
           -p:PublishSingleFile=false
           -o publish/雷网文件传输
 
+      - name: Publish installer
+        run: dotnet publish Installer/LeiWangInstaller.csproj -c Release -o publish/installer
+
       - name: Compress package
         shell: pwsh
         run: >
           Compress-Archive -Path publish/雷网文件传输
-          -DestinationPath 雷网文件传输-Windows64-完整版.zip
+          -DestinationPath LeiWang-Windows64.zip
           -CompressionLevel Optimal
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: LeiWang-win-x64
-          path: 雷网文件传输-Windows64-完整版.zip
+          path: |
+            LeiWang-Windows64.zip
+            publish/installer/雷网文件传输-安装器.exe
 
       - name: Create Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: 雷网文件传输-Windows64-完整版.zip
+          files: |
+            LeiWang-Windows64.zip
+            publish/installer/雷网文件传输-安装器.exe
           generate_release_notes: true

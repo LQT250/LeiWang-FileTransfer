@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>LeiWang.Installer</RootNamespace>
+    <AssemblyName>雷网文件传输-安装器</AssemblyName>
+    <ApplicationIcon>..\app.ico</ApplicationIcon>
+    <Version>2.0.0</Version>
+    <Description>雷网文件传输下载安装器：自动下载最新版并创建快捷方式</Description>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+</Project>

@@ -55,13 +55,13 @@ LeiWang reduces it to: **pick a folder on the sender → enter the address on th
 
 ## Quick start
 
-### 1. Download
+### 1. Download and install (recommended)
 
-Grab `雷网文件传输-Windows64-完整版.zip` from the [Releases](../../releases) page. Both computers need the 64-bit build.
+Grab `雷网文件传输-安装器.exe` (a few hundred KB, no runtime needed) from the [Releases](../../releases) page. Running it automatically downloads the latest version, installs it, and offers checkboxes for desktop / Start-menu shortcuts. The installer UI is Chinese; the checkboxes mean: desktop shortcut, Start-menu shortcut, run after install.
 
-### 2. Extract — do not skip this
+### 2. Or download the ZIP manually
 
-**The ZIP must be fully extracted before running.** Launching it from inside the archive viewer, or copying only the `.exe` elsewhere, will fail to start because the accompanying runtime files are missing.
+Alternatively download `LeiWang-Windows64.zip`. **The ZIP must be fully extracted before running** — launching it from inside the archive viewer, or copying only the `.exe` elsewhere, will fail to start because the accompanying runtime files are missing. Releases up to v2.0.0 ship the ZIP as `雷网文件传输-Windows64-完整版.zip`.
 
 ### 3. Connect the two computers — pick one
 
@@ -207,6 +207,10 @@ The app tries the next 50 ports automatically; the port actually in use is shown
 **Antivirus flags it?**
 
 Self-contained unsigned executables are often flagged heuristically. You can build it yourself from source with the commands above, or point people at this repository so they can verify the origin.
+
+**Installer download is slow or fails?**
+
+The installer downloads the app from GitHub Releases, which can be slow or blocked on some networks (notably in mainland China). Retry a few times, or download `LeiWang-Windows64.zip` manually from the Releases page and extract it.
 
 ---
 
