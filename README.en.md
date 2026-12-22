@@ -4,7 +4,7 @@ English | [简体中文](README.md)
 
 **Transfer big files between two Windows PCs in a few clicks.**
 
-USB drives are slow, cloud drives throttle you, and Windows file sharing needs a pile of account and permission settings. This tool splits the job into two tabs: share a folder on one PC, download it on the other. Data travels directly between the two machines — no cloud, no server in between.
+USB drives are slow, cloud drives throttle you, and Windows file sharing needs a pile of account and permission settings. This tool splits the job into two tabs: share a folder on one PC, download it on the other. Data travels directly between the two machines — no cloud, no server in between. An Ethernet cable is enough; if both PCs have a Thunderbolt port, use a Thunderbolt cable instead and it gets roughly ten times faster.
 
 Windows 10 / 11 (x64) · .NET 8 · WPF · MIT License · no Python, no runtime to install
 
@@ -65,18 +65,39 @@ Grab `雷网文件传输-Windows64-完整版.zip` from the [Releases](../../rele
 
 ### 3. Connect the two computers — pick one
 
-| Method | How | Notes |
-| --- | --- | --- |
-| Direct cable | Connect the two PCs with an Ethernet or Thunderbolt cable, then use "set direct IP" on each | Fastest; best for tens of GB or more |
-| Same router | Connect both PCs to the same router | Most convenient; speed depends on the network |
-| Same Wi-Fi | Join the same wireless network | Fine for small batches |
+| Method | How | Speed reference | Best for |
+| --- | --- | --- | --- |
+| **Thunderbolt cable** | Connect the two PCs with a Thunderbolt / USB4 cable | ~1 GB/s, fastest | Tens of GB to several TB |
+| Ethernet cable | Connect the two PCs with a regular network cable | ~110 MB/s on 1 GbE | A few GB to tens of GB |
+| Same router | Connect both PCs to the same router | Depends on the router ports | Routine backups |
+| Same Wi-Fi | Join the same wireless network | Depends on signal, slowest | Small batches |
 
 Recommended addresses for a direct connection (the app can set these for you):
 
 - Sender: `192.168.10.1`, mask `255.255.255.0`
 - Receiver: `192.168.10.2`, mask `255.255.255.0`
 
-### 4. Transfer
+### 4. Direct Thunderbolt connection (fastest)
+
+A Thunderbolt cable carries PCIe traffic, so using it as an Ethernet link is roughly ten times faster than a gigabit port — the best option when moving large amounts of data.
+
+**Requirements**
+
+- **Both computers need a Thunderbolt port**: Thunderbolt 3 / 4 or USB4, all of which use the USB-C connector
+- **You must use a real Thunderbolt / USB4 cable**: a plain USB-C charging cable or a USB 3.2 data cable does not carry Thunderbolt, and no network adapter will appear
+- One Thunderbolt port is not enough — both machines must have one
+
+**Steps**
+
+1. Connect the two computers with the Thunderbolt cable, either end in either port
+2. Windows adds a new network adapter, named something like "Thunderbolt Networking" or "USB4 P2P Network Adapter", usually with a `169.254.x.x` address at first
+3. On first connection Windows may ask you to approve the attached device — allow it. Some OEM machines require setting the Thunderbolt security level to "allow connected devices" in the vendor's Thunderbolt utility
+4. On both machines click "设置直连 IP（管理员）" (set direct IP, admin): sender `192.168.10.1`, receiver `192.168.10.2`, mask `255.255.255.0`
+5. On the sender click "放行防火墙端口（管理员）" (open firewall port, admin), then continue with the next step
+
+**Speed expectation**: typically around 10 Gbps (roughly 1 GB/s), versus about 110 MB/s on a gigabit port. Real throughput is also bounded by the disks on both sides — a hard drive or SATA SSD will become the bottleneck long before the cable does, so use NVMe SSDs on both ends to get near the limit. Actual speed depends on your hardware.
+
+### 5. Transfer
 
 1. On the **sender**, open the first tab, choose the folder, click "开始传输服务" (start service)
 2. Click "复制访问地址" (copy address) — you get something like `http://192.168.10.1:8000`
@@ -166,9 +187,16 @@ LeiWangCSharp/
 - Use "浏览器自测" (browser self-test) to prove the share works locally first
 - For a direct cable, check the cable is seated and both adapters have static IPs set
 
+**No new adapter after plugging in the Thunderbolt cable?**
+
+- Confirm both ends are Thunderbolt ports (Thunderbolt 3/4 or USB4) and that the cable is a real Thunderbolt cable, not a USB-C charging cable
+- Click "刷新" (refresh) in the app so it re-enumerates adapters
+- Check Device Manager for a Thunderbolt controller with a warning icon; install the vendor's Thunderbolt driver if it is missing
+- Some laptops ship with the Thunderbolt port in charging-only mode — enable Thunderbolt networking or device approval in the vendor's utility
+
 **Not fast enough?**
 
-- Prefer a cable (Ethernet or Thunderbolt) over Wi-Fi
+- A Thunderbolt cable first, then an Ethernet cable, and Wi-Fi last
 - With many small files, enable "pack into ZIP" — it removes most per-file round trips
 - Avoid having the receiver work on other heavy disk tasks at the same time
 
