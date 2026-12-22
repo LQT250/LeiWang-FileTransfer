@@ -931,7 +931,7 @@
                                 <TextBox x:Name="HostTextBox" Text="192.168.10.1" Width="170"
                                          Style="{StaticResource TextBoxStyle}" Margin="0,0,10,0" />
                                 <TextBlock Text="端口" Style="{StaticResource FieldLabelStyle}" />
-                                <TextBox x:Name="ReceivePortTextBox" Text="8000" Width="80"
+                                <TextBox x:Name="ReceivePortTextBox" Text="8000" Width="100"
                                          Style="{StaticResource TextBoxStyle}" Margin="0,0,10,0" />
                                 <TextBlock Text="凭证" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBox x:Name="TokenTextBox" Width="240" Style="{StaticResource TextBoxStyle}"
