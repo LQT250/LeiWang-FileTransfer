@@ -58,7 +58,7 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 
 ### 1. Download and install (recommended)
 
-Grab `雷网文件传输-安装器.exe` (a few hundred KB, no runtime needed) from the [Releases](../../releases) page. Running it automatically downloads the latest version, installs it, and offers checkboxes for desktop / Start-menu shortcuts. The installer UI is Chinese; the checkboxes mean: desktop shortcut, Start-menu shortcut, run after install.
+Grab `LeiWang-Installer.exe` (a few hundred KB, no runtime needed) from the [Releases](../../releases) page. Running it automatically downloads the latest version, installs it, and offers checkboxes for desktop / Start-menu shortcuts. The installer UI is Chinese; the checkboxes mean: desktop shortcut, Start-menu shortcut, run after install.
 
 ### 2. Or download the ZIP manually
 
