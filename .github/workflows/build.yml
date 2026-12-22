@@ -1,51 +1,54 @@
-name: build
+name: Build
 
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: windows-latest
 
     steps:
-      - name: 检出代码
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: 安装 .NET SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
 
-      - name: 还原本地依赖
+      - name: Restore dependencies
         run: dotnet restore LeiWang.csproj
 
-      - name: 编译
+      - name: Build
         run: dotnet build LeiWang.csproj -c Release --no-restore
 
-      - name: 发布完整目录版
+      - name: Publish full directory
         run: >
           dotnet publish LeiWang.csproj -c Release -r win-x64 --self-contained true
           -p:PublishSingleFile=false
           -o publish/雷网文件传输
 
-      - name: 压缩为分发包
+      - name: Compress package
         shell: pwsh
         run: >
           Compress-Archive -Path publish/雷网文件传输
           -DestinationPath 雷网文件传输-Windows64-完整版.zip
           -CompressionLevel Optimal
 
-      - name: 上传构建产物
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: LeiWang-win-x64
           path: 雷网文件传输-Windows64-完整版.zip
 
-      - name: 创建 Release
+      - name: Create Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
