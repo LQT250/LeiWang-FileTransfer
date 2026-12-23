@@ -8,6 +8,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Microsoft.Win32;
 
 namespace LeiWang;
@@ -18,6 +20,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<RemoteItem> _remoteItems = new();
     private readonly IProgress<string> _sendLogProgress;
     private readonly CancellationTokenSource _lifetimeCancellation = new();
+    private readonly List<RadioButton> _paletteSwatches = [];
 
     private ShareServer? _server;
     private string? _sharedDirectory;
@@ -29,9 +32,13 @@ public partial class MainWindow : Window
     private bool _isDownloading;
     private bool _isScanning;
     private bool _isClosing;
+    private bool _appearanceSyncing = true;
+    private bool _appearancePanelOpen;
 
     public MainWindow()
     {
+        // 主题资源必须先注入 Application.Resources，XAML 中的 DynamicResource 才能解析。
+        AppearanceManager.Initialize();
         InitializeComponent();
         _sendLogProgress = new Progress<string>(LogSend);
         FilesDataGrid.ItemsSource = _remoteItems;
@@ -46,6 +53,14 @@ public partial class MainWindow : Window
         RefreshAdapters(ReceiveIpComboBox, "192.168.10.2");
         LogSend($"[网络检测] 当前优先选择：{GetSelectedIp(SendIpComboBox, "192.168.10.1")}");
         LogReceive($"[网络检测] 当前优先选择：{GetSelectedIp(ReceiveIpComboBox, "192.168.10.2")}");
+
+        BuildPaletteSwatches();
+        SyncAppearanceUi();
+
+        PreviewMouseMove += OnWindowPreviewMouseMove;
+        MouseLeave += OnWindowMouseLeave;
+        Activated += OnWindowActivated;
+        Deactivated += OnWindowDeactivated;
     }
 
     private static string? SelectFolder(Window owner, string title, string? currentDirectory = null)
@@ -990,6 +1005,248 @@ public partial class MainWindow : Window
         MaximizeGlyph.Text = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
     }
 
+    // ------------------------------------------------------------------
+    // 外观设置：主题 / 配色 / 液态动效（实时生效、自动保存）
+    // ------------------------------------------------------------------
+    private void OnWindowPreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        LightField.SetPointer(e.GetPosition(this), new Size(ActualWidth, ActualHeight));
+    }
+
+    private void OnWindowMouseLeave(object sender, MouseEventArgs e)
+    {
+        LightField.ClearPointer();
+    }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e)
+    {
+        LightField.ClearPointer();
+        LightField.SetWindowActive(false);
+    }
+
+    private void OnWindowActivated(object? sender, EventArgs e)
+    {
+        LightField.SetWindowActive(true);
+    }
+
+    private void BuildPaletteSwatches()
+    {
+        Style? swatchStyle = TryFindResource("SwatchStyle") as Style;
+        foreach (PaletteDefinition palette in PaletteCatalog.All)
+        {
+            var gradient = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(1, 1)
+            };
+            gradient.GradientStops.Add(new GradientStop(ThemeTokens.Parse(palette.Accent), 0.0));
+            gradient.GradientStops.Add(new GradientStop(ThemeTokens.Parse(palette.Accent2), 0.55));
+            gradient.GradientStops.Add(new GradientStop(ThemeTokens.Parse(palette.Accent3), 1.0));
+            gradient.Freeze();
+
+            var swatch = new RadioButton
+            {
+                Style = swatchStyle,
+                GroupName = "Palette",
+                Tag = palette.Id,
+                Content = palette.Name,
+                Background = gradient,
+                ToolTip = palette.Description,
+                Margin = new Thickness(0, 0, 8, 8),
+                Height = 40
+            };
+            swatch.Checked += PaletteSwatch_Checked;
+            _paletteSwatches.Add(swatch);
+            PalettePanel.Children.Add(swatch);
+        }
+    }
+
+    private void UpdatePaletteSelection(string paletteId)
+    {
+        string normalized = PaletteCatalog.Get(paletteId).Id;
+        foreach (RadioButton swatch in _paletteSwatches)
+        {
+            swatch.IsChecked = string.Equals(swatch.Tag as string, normalized, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>把当前设置回填到设置面板控件（程序化修改时不会触发应用逻辑）。</summary>
+    private void SyncAppearanceUi()
+    {
+        _appearanceSyncing = true;
+        try
+        {
+            AppearanceSettings settings = AppearanceManager.Current;
+            ThemeDarkRadio.IsChecked = settings.Theme == AppearanceTheme.Dark;
+            ThemeLightRadio.IsChecked = settings.Theme == AppearanceTheme.Light;
+            ThemeSystemRadio.IsChecked = settings.Theme == AppearanceTheme.System;
+            BackdropAuroraRadio.IsChecked = settings.Backdrop == BackdropMode.Aurora;
+            BackdropSilkRadio.IsChecked = settings.Backdrop == BackdropMode.Silk;
+            BackdropNebulaRadio.IsChecked = settings.Backdrop == BackdropMode.Nebula;
+            SpeedSlider.Value = Math.Round(settings.Speed * 100.0);
+            IntensitySlider.Value = Math.Round(settings.Intensity * 100.0);
+            GlassSlider.Value = Math.Round(settings.GlassOpacity * 100.0);
+            SpecularSwitch.IsChecked = settings.Specular;
+            ReduceMotionSwitch.IsChecked = settings.ReduceMotion;
+            UpdatePaletteSelection(settings.PaletteId);
+        }
+        finally
+        {
+            _appearanceSyncing = false;
+        }
+    }
+
+    /// <summary>从设置面板读取全部选项并应用（会立即刷新界面与浏览器目录页，并自动保存）。</summary>
+    private void ApplyAppearanceFromUi()
+    {
+        if (_appearanceSyncing)
+        {
+            return;
+        }
+        AppearanceSettings settings = AppearanceManager.Current.Clone();
+        settings.Theme = ThemeDarkRadio.IsChecked == true
+            ? AppearanceTheme.Dark
+            : ThemeLightRadio.IsChecked == true
+                ? AppearanceTheme.Light
+                : AppearanceTheme.System;
+        settings.Backdrop = BackdropAuroraRadio.IsChecked == true
+            ? BackdropMode.Aurora
+            : BackdropSilkRadio.IsChecked == true
+                ? BackdropMode.Silk
+                : BackdropMode.Nebula;
+        string? paletteId = _paletteSwatches
+            .FirstOrDefault(swatch => swatch.IsChecked == true)?.Tag as string;
+        if (!string.IsNullOrEmpty(paletteId))
+        {
+            settings.PaletteId = paletteId;
+        }
+        settings.Speed = SpeedSlider.Value / 100.0;
+        settings.Intensity = IntensitySlider.Value / 100.0;
+        settings.GlassOpacity = GlassSlider.Value / 100.0;
+        settings.Specular = SpecularSwitch.IsChecked == true;
+        settings.ReduceMotion = ReduceMotionSwitch.IsChecked == true;
+        AppearanceManager.Apply(settings);
+    }
+
+    private void AppearanceButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetAppearancePanelOpen(!_appearancePanelOpen);
+    }
+
+    private void CloseAppearance_Click(object sender, RoutedEventArgs e)
+    {
+        SetAppearancePanelOpen(false);
+    }
+
+    private void AppearanceScrim_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        SetAppearancePanelOpen(false);
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _appearancePanelOpen)
+        {
+            SetAppearancePanelOpen(false);
+            e.Handled = true;
+        }
+    }
+
+    private void ThemeRadio_Checked(object sender, RoutedEventArgs e)
+    {
+        ApplyAppearanceFromUi();
+    }
+
+    private void BackdropRadio_Checked(object sender, RoutedEventArgs e)
+    {
+        ApplyAppearanceFromUi();
+    }
+
+    private void PaletteSwatch_Checked(object sender, RoutedEventArgs e)
+    {
+        ApplyAppearanceFromUi();
+    }
+
+    private void SpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        ApplyAppearanceFromUi();
+    }
+
+    private void IntensitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        ApplyAppearanceFromUi();
+    }
+
+    private void GlassSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        ApplyAppearanceFromUi();
+    }
+
+    private void SpecularSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        ApplyAppearanceFromUi();
+    }
+
+    private void ReduceMotionSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        ApplyAppearanceFromUi();
+    }
+
+    private void ResetAppearance_Click(object sender, RoutedEventArgs e)
+    {
+        AppearanceManager.ResetToDefault();
+        SyncAppearanceUi();
+    }
+
+    private void SetAppearancePanelOpen(bool open)
+    {
+        if (_appearancePanelOpen == open)
+        {
+            return;
+        }
+        _appearancePanelOpen = open;
+
+        if (open)
+        {
+            SyncAppearanceUi();
+            AppearanceOverlay.Visibility = Visibility.Visible;
+            AppearanceScrim.BeginAnimation(OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            AppearancePanel.BeginAnimation(OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
+            AppearancePanelTransform.BeginAnimation(TranslateTransform.XProperty, null);
+            AppearancePanelTransform.X = 34;
+            AppearancePanelTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(0, TimeSpan.FromMilliseconds(300))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            return;
+        }
+
+        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(170))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fade.Completed += (_, _) =>
+        {
+            if (!_appearancePanelOpen)
+            {
+                AppearanceOverlay.Visibility = Visibility.Collapsed;
+            }
+        };
+        AppearanceScrim.BeginAnimation(OpacityProperty, fade);
+        AppearancePanel.BeginAnimation(OpacityProperty, fade);
+        AppearancePanelTransform.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(36, TimeSpan.FromMilliseconds(190))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         if (_isDownloading && !_isClosing)
@@ -1008,6 +1265,7 @@ public partial class MainWindow : Window
         _lifetimeCancellation.Cancel();
         _downloadCancellation?.Cancel();
         StopServer();
+        AppearanceManager.Flush();
         base.OnClosing(e);
     }
 }

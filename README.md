@@ -50,6 +50,14 @@ Windows 10 / 11 · .NET 8 · WPF · MIT License · 无需 Python、无需安装�
 - 发送端只读共享，路径越出共享目录会被直接拒绝（403）
 - 中文文件名、中文目录名完整支持
 
+**界面外观**
+
+- 默认「深色极光玻璃」液态玻璃主题，可一键切换浅色 / 跟随系统（系统切换深浅色时实时响应）；内置 6 套配色（极光蓝、暮光紫、薄荷青、落日橙、樱粉、黑金）
+- 背景支持「极光流 / 绸带 / 星河」三种动态模式；鼠标移动时玻璃高光与背景光斑柔顺跟随，窗口失焦或最小化时自动暂停渲染以节省资源
+- 点击标题栏齿轮打开「外观设置」：主题、配色、背景动效、动效速度、动效强度、玻璃通透度、鼠标追光、减少动态效果，实时预览并自动保存到 `%LOCALAPPDATA%\LeiWang\appearance.json`
+- 浏览器目录页与桌面端共用同一套主题、配色与动效参数，自动同步；文件较多时提供搜索筛选框
+- 安装向导同样采用深色液态玻璃风格，并支持每显示器 DPI 感知与长路径
+
 ---
 
 ## 快速开始
@@ -143,12 +151,20 @@ dotnet publish -c Release -r win-x64 --self-contained true \
 LeiWangCSharp/
 ├─ LeiWang.csproj        项目文件（WPF，net8.0-windows，win-x64）
 ├─ App.xaml(.cs)         程序入口与全局异常日志
-├─ MainWindow.xaml(.cs)  主界面：发送端 / 接收端两个页签
+├─ MainWindow.xaml(.cs)  主界面：发送端 / 接收端两个页签、外观设置抽屉
 ├─ ShareServer.cs        发送端强制 HTTPS 服务、随机凭证与目录/文件下载
 ├─ RateLimiter.cs        按来源 IP 统计凭证失败并临时封禁
 ├─ Installer/            安装向导（离线内置版 / 小体积在线下载版）
 ├─ ReceiverService.cs    接收端目录解析与递归下载
 ├─ NetworkService.cs     网卡枚举、静态 IP、防火墙规则、大小格式化
+├─ AppearanceSettings.cs 外观设置模型、配色目录与持久化（appearance.json）
+├─ ThemeTokens.cs        主题解析、动态资源注入与浏览器目录页 CSS 变量
+├─ LiquidBackground.cs   动态液态背景：极光 / 绸带 / 星河（逐像素低分辨率渲染）
+├─ LightField.cs         全局光源：鼠标位置平滑成流动光带，驱动高光与光斑
+├─ GlassSurface.cs       液态玻璃表面（玻璃底、光泽、鼠标追光高光）
+├─ GlassButton.cs        带独立投影的玻璃按钮
+├─ GlassTabControl.cs    带滑动胶囊指示器的分段标签页
+├─ app.manifest          高 DPI（PerMonitorV2）与长路径应用清单
 └─ app.ico               程序图标
 ```
 

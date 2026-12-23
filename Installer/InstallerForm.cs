@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,16 +14,16 @@ public sealed class InstallerForm : Form
     private readonly Label _pageTitle;
     private readonly Label _pageSubtitle;
     private readonly TextBox _pathBox;
-    private readonly CheckBox _desktopShortcut;
-    private readonly CheckBox _startMenuShortcut;
-    private readonly CheckBox _launchAfterInstall;
+    private readonly GlassCheckBox _desktopShortcut;
+    private readonly GlassCheckBox _startMenuShortcut;
+    private readonly GlassCheckBox _launchAfterInstall;
     private readonly Label _optionsStatus;
     private readonly Label _summary;
-    private readonly ProgressBar _progress;
+    private readonly GlassProgress _progress;
     private readonly Label _status;
-    private readonly Button _backButton;
-    private readonly Button _nextButton;
-    private readonly Button _cancelButton;
+    private readonly GlassButton _backButton;
+    private readonly GlassButton _nextButton;
+    private readonly GlassButton _cancelButton;
     private readonly bool _offline;
     private CancellationTokenSource _cancellation;
     private int _pageIndex;
@@ -36,7 +37,15 @@ public sealed class InstallerForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(600, 396);
+        ClientSize = new Size(600, 400);
+        DoubleBuffered = true;
+        SetStyle(
+            ControlStyles.UserPaint |
+            ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.OptimizedDoubleBuffer |
+            ControlStyles.ResizeRedraw,
+            true);
+        BackColor = GlassTheme.BgTop;
         Font = new Font("Microsoft YaHei UI", 9.5f);
         try
         {
@@ -47,32 +56,35 @@ public sealed class InstallerForm : Form
             // 图标缺失不影响安装功能。
         }
 
+        _offline = InstallEngine.HasEmbeddedPayload;
         _pageTitle = new Label
         {
             Text = "欢迎使用雷网文件传输",
-            Location = new Point(22, 14),
+            Location = new Point(72, 15),
             AutoSize = true,
+            BackColor = Color.Transparent,
+            ForeColor = GlassTheme.Text,
             Font = new Font(Font.FontFamily, 15f, FontStyle.Bold)
         };
         _pageSubtitle = new Label
         {
-            Text = InstallEngine.HasEmbeddedPayload ? "离线安装，无需联网" : "在线下载并安装最新版本",
-            Location = new Point(24, 50),
+            Text = _offline ? "离线安装，无需联网" : "在线下载并安装最新版本",
+            Location = new Point(74, 49),
             AutoSize = true,
-            ForeColor = Color.DimGray
+            BackColor = Color.Transparent,
+            ForeColor = GlassTheme.Muted
         };
-        _offline = InstallEngine.HasEmbeddedPayload;
         Controls.Add(_pageTitle);
         Controls.Add(_pageSubtitle);
 
-        var content = new Panel
+        var content = new GlassCard
         {
-            Location = new Point(0, 82),
-            Size = new Size(600, 264)
+            Location = new Point(16, 86),
+            Size = new Size(568, 256)
         };
         Controls.Add(content);
 
-        var welcomePage = new Panel { Dock = DockStyle.Fill };
+        var welcomePage = new GlassPage();
         welcomePage.Controls.Add(new Label
         {
             Text = "雷网文件传输让你在两台 Windows 电脑之间直接传输文件。\r\n\r\n" +
@@ -80,103 +92,118 @@ public sealed class InstallerForm : Form
                        ? "本安装包已内置完整程序，安装全程不需要网络。\r\n"
                        : "本向导将从 GitHub 下载最新版程序并安装到这台电脑。\r\n安装过程中需要保持网络连接。\r\n") +
                    "\r\n单击“下一步”继续。",
-            Location = new Point(34, 28),
-            Size = new Size(530, 180)
+            Location = new Point(18, 24),
+            Size = new Size(532, 208),
+            BackColor = Color.Transparent,
+            ForeColor = GlassTheme.TextSecondary
         });
 
-        var optionsPage = new Panel { Dock = DockStyle.Fill };
+        var optionsPage = new GlassPage();
         optionsPage.Controls.Add(new Label
         {
             Text = "安装位置：",
-            Location = new Point(24, 15),
-            AutoSize = true
+            Location = new Point(14, 14),
+            AutoSize = true,
+            BackColor = Color.Transparent,
+            ForeColor = GlassTheme.TextSecondary
         });
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         _pathBox = new TextBox
         {
-            Location = new Point(24, 42),
-            Width = 448,
             Text = Path.Combine(localAppData, "LeiWang")
         };
-        var browseButton = new Button
+        var pathField = new GlassField(_pathBox)
+        {
+            Location = new Point(14, 38),
+            Size = new Size(452, 34)
+        };
+        var browseButton = new GlassButton
         {
             Text = "浏览…",
-            Location = new Point(482, 40),
-            Size = new Size(90, 27)
+            Location = new Point(476, 38),
+            Size = new Size(78, 34)
         };
         browseButton.Click += OnBrowseClick;
-        _desktopShortcut = new CheckBox
+        _desktopShortcut = new GlassCheckBox
         {
             Text = "创建桌面快捷方式",
-            Location = new Point(24, 90),
+            Location = new Point(14, 90),
             AutoSize = true,
             Checked = true
         };
-        _startMenuShortcut = new CheckBox
+        _startMenuShortcut = new GlassCheckBox
         {
             Text = "创建开始菜单快捷方式",
-            Location = new Point(24, 121),
+            Location = new Point(14, 122),
             AutoSize = true,
             Checked = true
         };
-        _launchAfterInstall = new CheckBox
+        _launchAfterInstall = new GlassCheckBox
         {
             Text = "安装完成后立即运行程序",
-            Location = new Point(24, 152),
+            Location = new Point(14, 154),
             AutoSize = true,
             Checked = true
         };
         _optionsStatus = new Label
         {
-            Location = new Point(24, 196),
-            Size = new Size(548, 48),
-            ForeColor = Color.Firebrick
+            Location = new Point(14, 196),
+            Size = new Size(540, 46),
+            BackColor = Color.Transparent,
+            ForeColor = GlassTheme.Danger
         };
-        optionsPage.Controls.Add(_pathBox);
+        optionsPage.Controls.Add(pathField);
         optionsPage.Controls.Add(browseButton);
         optionsPage.Controls.Add(_desktopShortcut);
         optionsPage.Controls.Add(_startMenuShortcut);
         optionsPage.Controls.Add(_launchAfterInstall);
         optionsPage.Controls.Add(_optionsStatus);
 
-        var confirmPage = new Panel { Dock = DockStyle.Fill };
+        var confirmPage = new GlassPage();
         _summary = new Label
         {
-            Location = new Point(28, 24),
-            Size = new Size(540, 200)
+            Location = new Point(18, 18),
+            Size = new Size(532, 212),
+            BackColor = Color.Transparent,
+            ForeColor = GlassTheme.TextSecondary
         };
         confirmPage.Controls.Add(_summary);
 
-        var progressPage = new Panel { Dock = DockStyle.Fill };
+        var progressPage = new GlassPage();
         _status = new Label
         {
             Text = _offline ? "正在准备安装…" : "正在准备下载…",
-            Location = new Point(28, 38),
-            Size = new Size(540, 54)
+            Location = new Point(18, 44),
+            Size = new Size(532, 54),
+            BackColor = Color.Transparent,
+            ForeColor = GlassTheme.Text
         };
-        _progress = new ProgressBar
+        _progress = new GlassProgress
         {
-            Location = new Point(28, 105),
-            Size = new Size(540, 24)
+            Location = new Point(18, 112),
+            Size = new Size(532, 14)
         };
         progressPage.Controls.Add(new Label
         {
             Text = _offline ? "正在解压并安装，请稍候。" : "正在下载并安装最新版本，请稍候。",
-            Location = new Point(28, 143),
+            Location = new Point(18, 142),
             AutoSize = true,
-            ForeColor = Color.DimGray
+            BackColor = Color.Transparent,
+            ForeColor = GlassTheme.Muted
         });
         progressPage.Controls.Add(_status);
         progressPage.Controls.Add(_progress);
 
-        var finishPage = new Panel { Dock = DockStyle.Fill };
+        var finishPage = new GlassPage();
         finishPage.Controls.Add(new Label
         {
             Text = "雷网文件传输已安装完成。\r\n\r\n" +
                    "如果选择了“安装完成后立即运行程序”，程序将会自动打开。\r\n" +
                    "以后可通过桌面或开始菜单快捷方式启动。\r\n\r\n单击“完成”退出安装向导。",
-            Location = new Point(32, 34),
-            Size = new Size(532, 180)
+            Location = new Point(18, 26),
+            Size = new Size(532, 204),
+            BackColor = Color.Transparent,
+            ForeColor = GlassTheme.TextSecondary
         });
 
         _pages = new[] { welcomePage, optionsPage, confirmPage, progressPage, finishPage };
@@ -186,25 +213,26 @@ public sealed class InstallerForm : Form
             content.Controls.Add(page);
         }
 
-        _backButton = new Button
+        _backButton = new GlassButton
         {
             Text = "< 上一步",
-            Location = new Point(304, 350),
-            Size = new Size(88, 31)
+            Location = new Point(312, 356),
+            Size = new Size(88, 32)
         };
         _backButton.Click += OnBackClick;
-        _nextButton = new Button
+        _nextButton = new GlassButton
         {
             Text = "下一步 >",
-            Location = new Point(402, 350),
-            Size = new Size(88, 31)
+            Primary = true,
+            Location = new Point(408, 356),
+            Size = new Size(88, 32)
         };
         _nextButton.Click += OnNextClick;
-        _cancelButton = new Button
+        _cancelButton = new GlassButton
         {
             Text = "取消",
-            Location = new Point(500, 350),
-            Size = new Size(78, 31)
+            Location = new Point(504, 356),
+            Size = new Size(80, 32)
         };
         _cancelButton.Click += OnCancelClick;
         Controls.Add(_backButton);
@@ -214,6 +242,32 @@ public sealed class InstallerForm : Form
         AcceptButton = _nextButton;
         CancelButton = _cancelButton;
         ShowPage(0);
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        try
+        {
+            // 让系统标题栏使用深色模式，与液态玻璃风格统一（Win10 2004+ / Win11）。
+            int enabled = 1;
+            if (DwmSetWindowAttribute(Handle, 20, ref enabled, sizeof(int)) != 0)
+            {
+                DwmSetWindowAttribute(Handle, 19, ref enabled, sizeof(int));
+            }
+        }
+        catch
+        {
+            // 旧系统不支持深色标题栏时忽略，不影响功能。
+        }
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        GlassTheme.PaintBackdrop(e.Graphics, ClientSize);
     }
 
     private void ShowPage(int index)
@@ -354,7 +408,6 @@ public sealed class InstallerForm : Form
     {
         _installing = true;
         _optionsStatus.Text = string.Empty;
-        _progress.Style = ProgressBarStyle.Blocks;
         _progress.Value = 0;
         _status.Text = _offline ? "正在准备安装…" : "正在准备下载…";
         _cancellation = new CancellationTokenSource();
@@ -364,7 +417,6 @@ public sealed class InstallerForm : Form
             var log = new Progress<string>(message => _status.Text = message);
             var percent = new Progress<int>(value =>
             {
-                _progress.Style = ProgressBarStyle.Blocks;
                 _progress.Value = Math.Min(100, Math.Max(0, value));
             });
 

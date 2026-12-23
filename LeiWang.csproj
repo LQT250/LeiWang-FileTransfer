@@ -8,7 +8,8 @@
     <RootNamespace>LeiWang</RootNamespace>
     <AssemblyName>雷网文件传输</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>2.4.1</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>2.5.0</Version>
     <Description>局域网、网线与雷电线直连文件传输工具</Description>
     <DefaultItemExcludes>$(DefaultItemExcludes);Installer\**</DefaultItemExcludes>
   </PropertyGroup>
