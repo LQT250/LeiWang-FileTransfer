@@ -61,7 +61,7 @@ public static class PaletteCatalog
             Description = "青蓝与紫罗兰极光，清透的科技感（默认）",
             Accent = "#3FC8FF", Accent2 = "#3B78FF", Accent3 = "#8B6CFF", OnAccent = "#FFFFFF",
             Blobs = ["#22D3EE", "#4F7CFF", "#A855F7", "#FF5FA2", "#2DD4BF"],
-            Background = ["#040A16", "#081228", "#0E0722"],
+            Background = ["#0C2250", "#163A73", "#242064"],
             LightAccent = "#0A6CFF", LightAccent2 = "#2F7BFF", LightAccent3 = "#7C5CFF", LightOnAccent = "#FFFFFF",
             LightBlobs = ["#6DB8FF", "#8F9BFF", "#D9A6FF", "#FF9BC8", "#6FE7D2"],
             LightBackground = ["#EAF2FF", "#F3EEFF", "#E9FBF4"]
@@ -73,7 +73,7 @@ public static class PaletteCatalog
             Description = "紫罗兰与品红交织的暮色",
             Accent = "#A47BFF", Accent2 = "#7C5CFF", Accent3 = "#E06BF0", OnAccent = "#FFFFFF",
             Blobs = ["#A78BFA", "#8B5CF6", "#EC4899", "#6366F1", "#D946EF"],
-            Background = ["#080617", "#150B2E", "#1B0A24"],
+            Background = ["#221A50", "#352366", "#3C1C5E"],
             LightAccent = "#6D4CFF", LightAccent2 = "#8B5CF6", LightAccent3 = "#DB2777", LightOnAccent = "#FFFFFF",
             LightBlobs = ["#B8A3FF", "#D8B4FE", "#FFA6D5", "#A5B4FC", "#F0ABFC"],
             LightBackground = ["#F5EEFF", "#FBF0FF", "#FFF0F8"]
@@ -85,7 +85,7 @@ public static class PaletteCatalog
             Description = "清爽的薄荷与湖蓝渐变",
             Accent = "#2FDCC4", Accent2 = "#18B58F", Accent3 = "#22B8E6", OnAccent = "#04211D",
             Blobs = ["#2DD4BF", "#34D399", "#22D3EE", "#60A5FA", "#A3E635"],
-            Background = ["#03110F", "#051A1C", "#06161F"],
+            Background = ["#0C2E2F", "#123F3F", "#0F3946"],
             LightAccent = "#0D9C8F", LightAccent2 = "#0E8FB8", LightAccent3 = "#16A34A", LightOnAccent = "#FFFFFF",
             LightBlobs = ["#6EE7D3", "#86EFAC", "#7DD3FC", "#A5F3FC", "#BEF264"],
             LightBackground = ["#E9FBF6", "#EAF7FF", "#F0FBEF"]
@@ -97,7 +97,7 @@ public static class PaletteCatalog
             Description = "暖橙与玫红的落日余晖",
             Accent = "#FF8A4C", Accent2 = "#F0506E", Accent3 = "#FFB347", OnAccent = "#240F04",
             Blobs = ["#FB923C", "#F97316", "#F43F5E", "#C084FC", "#FBBF24"],
-            Background = ["#120805", "#1F0B0C", "#1A0716"],
+            Background = ["#3A2018", "#4A1E26", "#3A1838"],
             LightAccent = "#EA580C", LightAccent2 = "#E11D48", LightAccent3 = "#D97706", LightOnAccent = "#FFFFFF",
             LightBlobs = ["#FDBA74", "#FD8A5E", "#FDA4AF", "#D8B4FE", "#FDE68A"],
             LightBackground = ["#FFF3E8", "#FFEFE6", "#FFF0F3"]
@@ -109,7 +109,7 @@ public static class PaletteCatalog
             Description = "柔和樱粉与淡紫，轻盈浪漫",
             Accent = "#FF7EB6", Accent2 = "#F472B6", Accent3 = "#C084FC", OnAccent = "#2A0A1A",
             Blobs = ["#FB7185", "#F472B6", "#E879F9", "#A78BFA", "#FDA4AF"],
-            Background = ["#10060F", "#1E0A1B", "#160822"],
+            Background = ["#3A1733", "#481C42", "#38204F"],
             LightAccent = "#DB2777", LightAccent2 = "#EC4899", LightAccent3 = "#A855F7", LightOnAccent = "#FFFFFF",
             LightBlobs = ["#F9A8D4", "#FBCFE8", "#F0ABFC", "#C4B5FD", "#FDA4AF"],
             LightBackground = ["#FFF0F7", "#FFF1F5", "#F8F0FF"]
@@ -121,7 +121,7 @@ public static class PaletteCatalog
             Description = "低调的黑金与香槟色流光",
             Accent = "#F2C879", Accent2 = "#D4A24A", Accent3 = "#FFE9B8", OnAccent = "#241905",
             Blobs = ["#F2C879", "#C9963F", "#8A6A3B", "#FDE6B0", "#6B7EA6"],
-            Background = ["#0B0906", "#15100A", "#0C0A12"],
+            Background = ["#2C2418", "#3A2C1D", "#26213A"],
             LightAccent = "#B8860B", LightAccent2 = "#D97706", LightAccent3 = "#9A6B1F", LightOnAccent = "#FFFFFF",
             LightBlobs = ["#F5D08A", "#E7B96A", "#FDE6B0", "#C7B299", "#E8D5B5"],
             LightBackground = ["#FBF6EC", "#FFF9F0", "#F8F1E3"]
@@ -153,7 +153,6 @@ public sealed class AppearanceSettings
     public double Speed { get; set; } = 1.0;
     public double Intensity { get; set; } = 0.72;
     public double GlassOpacity { get; set; } = 0.62;
-    public bool Specular { get; set; } = true;
     public bool ReduceMotion { get; set; }
 
     public AppearanceSettings Clone()
@@ -166,7 +165,6 @@ public sealed class AppearanceSettings
             Speed = Speed,
             Intensity = Intensity,
             GlassOpacity = GlassOpacity,
-            Specular = Specular,
             ReduceMotion = ReduceMotion
         };
     }
@@ -333,7 +331,7 @@ public static class AppearanceManager
         _current = settings;
         _resolved = ThemeTokens.Resolve(settings);
         // 只有会影响画刷 / 阴影令牌的项变化时才重建 Application.Resources：
-        // 拖动速度、强度、追光开关等滑杆时不必每帧重建 60+ 个画刷和阴影特效。
+        // 拖动速度、强度等滑杆时不必每帧重建 60+ 个画刷和阴影特效。
         bool tokensDirty = !_tokensApplied
             || previous.IsDark != _resolved.IsDark
             || !string.Equals(previous.Palette.Id, _resolved.Palette.Id, StringComparison.Ordinal)

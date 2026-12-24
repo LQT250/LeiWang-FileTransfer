@@ -56,11 +56,6 @@ public partial class MainWindow : Window
 
         BuildPaletteSwatches();
         SyncAppearanceUi();
-
-        PreviewMouseMove += OnWindowPreviewMouseMove;
-        MouseLeave += OnWindowMouseLeave;
-        Activated += OnWindowActivated;
-        Deactivated += OnWindowDeactivated;
     }
 
     private static string? SelectFolder(Window owner, string title, string? currentDirectory = null)
@@ -1008,27 +1003,6 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------
     // 外观设置：主题 / 配色 / 液态动效（实时生效、自动保存）
     // ------------------------------------------------------------------
-    private void OnWindowPreviewMouseMove(object sender, MouseEventArgs e)
-    {
-        LightField.SetPointer(e.GetPosition(this), new Size(ActualWidth, ActualHeight));
-    }
-
-    private void OnWindowMouseLeave(object sender, MouseEventArgs e)
-    {
-        LightField.ClearPointer();
-    }
-
-    private void OnWindowDeactivated(object? sender, EventArgs e)
-    {
-        LightField.ClearPointer();
-        LightField.SetWindowActive(false);
-    }
-
-    private void OnWindowActivated(object? sender, EventArgs e)
-    {
-        LightField.SetWindowActive(true);
-    }
-
     private void BuildPaletteSwatches()
     {
         Style? swatchStyle = TryFindResource("SwatchStyle") as Style;
@@ -1086,7 +1060,6 @@ public partial class MainWindow : Window
             SpeedSlider.Value = Math.Round(settings.Speed * 100.0);
             IntensitySlider.Value = Math.Round(settings.Intensity * 100.0);
             GlassSlider.Value = Math.Round(settings.GlassOpacity * 100.0);
-            SpecularSwitch.IsChecked = settings.Specular;
             ReduceMotionSwitch.IsChecked = settings.ReduceMotion;
             UpdatePaletteSelection(settings.PaletteId);
         }
@@ -1123,7 +1096,6 @@ public partial class MainWindow : Window
         settings.Speed = SpeedSlider.Value / 100.0;
         settings.Intensity = IntensitySlider.Value / 100.0;
         settings.GlassOpacity = GlassSlider.Value / 100.0;
-        settings.Specular = SpecularSwitch.IsChecked == true;
         settings.ReduceMotion = ReduceMotionSwitch.IsChecked == true;
         AppearanceManager.Apply(settings);
     }
@@ -1178,11 +1150,6 @@ public partial class MainWindow : Window
     }
 
     private void GlassSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        ApplyAppearanceFromUi();
-    }
-
-    private void SpecularSwitch_Changed(object sender, RoutedEventArgs e)
     {
         ApplyAppearanceFromUi();
     }

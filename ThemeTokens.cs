@@ -17,7 +17,6 @@ public sealed class ResolvedAppearance
     public double Intensity { get; init; } = 0.72;
     public double GlassOpacity { get; init; } = 0.62;
     public bool AnimationsEnabled { get; init; } = true;
-    public bool SpecularEnabled { get; init; } = true;
 
     public Color Accent { get; init; }
     public Color Accent2 { get; init; }
@@ -35,7 +34,6 @@ public sealed class ResolvedAppearance
     public string[] BlobHex { get; init; } = [];
     public string[] BackgroundHex { get; init; } = [];
 
-    public double SpecularAlpha { get; init; } = 0.54;
     public Color WindowFallback { get; init; } = Colors.Black;
 }
 
@@ -144,7 +142,6 @@ public static class ThemeTokens
             Intensity = Math.Clamp(settings.Intensity, 0.0, 1.0),
             GlassOpacity = Math.Clamp(settings.GlassOpacity, 0.30, 1.0),
             AnimationsEnabled = !settings.ReduceMotion,
-            SpecularEnabled = settings.Specular,
             Accent = Parse(accentHex),
             Accent2 = Parse(accent2Hex),
             Accent3 = Parse(accent3Hex),
@@ -159,7 +156,6 @@ public static class ThemeTokens
             OnAccentHex = onAccentHex,
             BlobHex = blobHex,
             BackgroundHex = backgroundHex,
-            SpecularAlpha = isDark ? 0.60 : 0.88,
             WindowFallback = Parse(backgroundHex[1])
         };
     }
@@ -182,8 +178,8 @@ public static class ThemeTokens
             Color secondary = Parse("#C7D2EA");
             Color muted = Parse("#93A1BF");
             Color danger = Parse("#FF7378");
-            Color glassTop = Parse("#101A38");
-            Color glassBottom = Parse("#070B1C");
+            Color glassTop = Parse("#18305E");
+            Color glassBottom = Parse("#0E1B3D");
 
             Set(resources, "TextBrush", text);
             Set(resources, "SecondaryTextBrush", secondary);
@@ -229,7 +225,7 @@ public static class ThemeTokens
             Set(resources, "FieldHoverBrush", WithAlpha(white, 0.145));
             Set(resources, "FieldFocusBrush", WithAlpha(white, 0.20));
 
-            Set(resources, "LogBackgroundBrush", WithAlpha(Parse("#020617"), 0.52));
+            Set(resources, "LogBackgroundBrush", WithAlpha(Parse("#08152F"), 0.42));
             Set(resources, "LogForegroundBrush", Parse("#C9D8F6"));
 
             Set(resources, "TabTrackBrush", WithAlpha(white, 0.06));
@@ -249,16 +245,16 @@ public static class ThemeTokens
             Set(resources, "RowHoverBrush", WithAlpha(white, 0.075));
             Set(resources, "RowSelectedBrush", WithAlpha(r.Accent, 0.22));
 
-            Set(resources, "ScrimBrush", WithAlpha(Parse("#01030A"), 0.62));
+            Set(resources, "ScrimBrush", WithAlpha(Parse("#071128"), 0.50));
             SetBrush(resources, "DrawerBackgroundBrush", Linear(
                 new Point(0, 0), new Point(0, 1),
-                (0.0, WithAlpha(Parse("#141C36"), 0.95)), (1.0, WithAlpha(Parse("#0A0F22"), 0.93))));
+                (0.0, WithAlpha(Parse("#1A2C58"), 0.95)), (1.0, WithAlpha(Parse("#0F1B3D"), 0.93))));
             SetBrush(resources, "DrawerBorderBrush", Linear(
                 new Point(0, 0), new Point(0, 1),
                 (0.0, WithAlpha(white, 0.40)), (1.0, WithAlpha(white, 0.10))));
             SetBrush(resources, "TitleScrimBrush", Linear(
                 new Point(0, 0), new Point(0, 1),
-                (0.0, WithAlpha(Parse("#02050E"), 0.62)), (1.0, WithAlpha(Parse("#02050E"), 0.0))));
+                (0.0, WithAlpha(Parse("#081633"), 0.42)), (1.0, WithAlpha(Parse("#081633"), 0.0))));
 
             Set(resources, "TitleHoverBrush", WithAlpha(white, 0.12));
             Set(resources, "TitlePressedBrush", WithAlpha(white, 0.22));
@@ -286,15 +282,15 @@ public static class ThemeTokens
             Set(resources, "WindowBackgroundBrush", r.Bg2);
             Set(resources, "DotGreenBrush", Parse("#30D158"));
 
-            SetEffect(resources, "CardShadowEffect", black, 46, 18, 0.55);
-            SetEffect(resources, "PanelShadowEffect", black, 60, 10, 0.55);
-            SetEffect(resources, "PopupShadowEffect", black, 36, 12, 0.55);
-            SetEffect(resources, "PrimaryShadowEffect", r.Accent, 26, 9, 0.50);
-            SetEffect(resources, "AccentGlowEffect", r.Accent, 18, 0, 0.45);
-            SetEffect(resources, "SoftShadowEffect", black, 16, 5, 0.32);
-            SetEffect(resources, "PillShadowEffect", black, 12, 3, 0.35);
-            SetEffect(resources, "KnobShadowEffect", black, 6, 2, 0.35);
-            SetEffect(resources, "DotGlowEffect", Parse("#30D158"), 12, 0, 0.80);
+            SetEffect(resources, "CardShadowEffect", black, 30, 10, 0.42);
+            SetEffect(resources, "PanelShadowEffect", black, 40, 8, 0.42);
+            SetEffect(resources, "PopupShadowEffect", black, 26, 8, 0.42);
+            SetEffect(resources, "PrimaryShadowEffect", r.Accent, 20, 6, 0.42);
+            SetEffect(resources, "AccentGlowEffect", r.Accent, 14, 0, 0.36);
+            SetEffect(resources, "SoftShadowEffect", black, 10, 3, 0.24);
+            SetEffect(resources, "PillShadowEffect", black, 8, 2, 0.26);
+            SetEffect(resources, "KnobShadowEffect", black, 4, 1, 0.26);
+            SetEffect(resources, "DotGlowEffect", Parse("#30D158"), 10, 0, 0.65);
         }
         else
         {
@@ -404,15 +400,15 @@ public static class ThemeTokens
             Set(resources, "WindowBackgroundBrush", r.Bg1);
             Set(resources, "DotGreenBrush", Parse("#2CB84A"));
 
-            SetEffect(resources, "CardShadowEffect", Parse("#2B4C86"), 42, 14, 0.22);
-            SetEffect(resources, "PanelShadowEffect", Parse("#1B2E55"), 52, 8, 0.30);
-            SetEffect(resources, "PopupShadowEffect", Parse("#2B4C86"), 34, 10, 0.28);
-            SetEffect(resources, "PrimaryShadowEffect", r.Accent, 22, 7, 0.40);
-            SetEffect(resources, "AccentGlowEffect", r.Accent, 16, 0, 0.35);
-            SetEffect(resources, "SoftShadowEffect", Parse("#2B4C86"), 14, 4, 0.18);
-            SetEffect(resources, "PillShadowEffect", Parse("#2B4C86"), 10, 2, 0.20);
-            SetEffect(resources, "KnobShadowEffect", Parse("#2B4C86"), 5, 1, 0.28);
-            SetEffect(resources, "DotGlowEffect", Parse("#30D158"), 10, 0, 0.55);
+            SetEffect(resources, "CardShadowEffect", Parse("#2B4C86"), 28, 8, 0.18);
+            SetEffect(resources, "PanelShadowEffect", Parse("#1B2E55"), 36, 6, 0.24);
+            SetEffect(resources, "PopupShadowEffect", Parse("#2B4C86"), 24, 6, 0.22);
+            SetEffect(resources, "PrimaryShadowEffect", r.Accent, 18, 5, 0.34);
+            SetEffect(resources, "AccentGlowEffect", r.Accent, 12, 0, 0.28);
+            SetEffect(resources, "SoftShadowEffect", Parse("#2B4C86"), 9, 2, 0.14);
+            SetEffect(resources, "PillShadowEffect", Parse("#2B4C86"), 7, 2, 0.16);
+            SetEffect(resources, "KnobShadowEffect", Parse("#2B4C86"), 4, 1, 0.22);
+            SetEffect(resources, "DotGlowEffect", Parse("#30D158"), 8, 0, 0.45);
         }
 
     }

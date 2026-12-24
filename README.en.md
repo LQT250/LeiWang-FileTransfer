@@ -54,9 +54,9 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 
 **Appearance**
 
-- "Dark Aurora Glass" liquid-glass theme by default; switch between dark / light / follow-system (updates live when Windows toggles light or dark mode) with 6 palettes (Aurora Blue, Twilight Violet, Mint, Sunset, Rose, Black Gold)
-- Three animated backdrop modes — Aurora, Silk and Nebula — with glass highlights and background light pools that follow the pointer smoothly; rendering pauses automatically when the window is unfocused or minimized
-- Click the gear in the title bar to open Appearance Settings: theme, palette, backdrop mode, animation speed, animation intensity, glass opacity, pointer highlight and reduce motion; changes preview live and are saved to `%LOCALAPPDATA%\LeiWang\appearance.json`
+- "Bright Aurora Glass" by default — a lighter, airy deep-blue/violet liquid-glass look instead of a near-black background; switch between dark / light / follow-system (updates live when Windows toggles light or dark mode) with 6 palettes (Aurora Blue, Twilight Violet, Mint, Sunset, Rose, Black Gold)
+- Three animated backdrop modes — Aurora, Silk and Nebula — synced to the display refresh (up to about 165fps) for silky-smooth motion; rendering pauses automatically when the window is unfocused or minimized; no pointer-following light effects, so lower-end PCs stay responsive
+- Click the gear in the title bar to open Appearance Settings: theme, palette, backdrop mode, animation speed, animation intensity, glass opacity and reduce motion; changes preview live and are saved to `%LOCALAPPDATA%\LeiWang\appearance.json`
 - The browser directory page automatically shares the same theme, palette and animation settings as the desktop window, and adds a search filter for folders with many files
 - The setup wizard uses a simple standard Windows interface; offline installation shows live progress and percentage while extracting
 
@@ -164,9 +164,8 @@ LeiWangCSharp/
 ├─ NetworkService.cs     Adapter enumeration, static IP, firewall rules, size formatting
 ├─ AppearanceSettings.cs Appearance model, palette catalog and persistence
 ├─ ThemeTokens.cs        Theme resolution, dynamic resource injection and page CSS variables
-├─ LiquidBackground.cs   Animated liquid backdrop: aurora / silk / nebula
-├─ LightField.cs         Shared smoothed pointer light driving highlights and glows
-├─ GlassSurface.cs       Liquid-glass surface with gloss and pointer-following specular
+├─ LiquidBackground.cs   Animated liquid backdrop: aurora / silk / nebula (refresh-synced)
+├─ GlassSurface.cs       Liquid-glass surface with glass base, gloss and separate shadow
 ├─ GlassButton.cs        Glass button with a separate shadow layer
 ├─ GlassTabControl.cs    Segmented tabs with a sliding capsule indicator
 ├─ app.manifest          High-DPI (PerMonitorV2) and long-path manifest

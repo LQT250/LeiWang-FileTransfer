@@ -45,8 +45,6 @@
                             <Border x:Name="GlossLayer" CornerRadius="{TemplateBinding CornerRadius}"
                                     Background="{DynamicResource GlassGlossBrush}"
                                     IsHitTestVisible="False" />
-                            <Border x:Name="PART_Specular" CornerRadius="{TemplateBinding CornerRadius}"
-                                    Background="Transparent" IsHitTestVisible="False" />
                             <ContentPresenter Margin="{TemplateBinding Padding}"
                                               Content="{TemplateBinding Content}"
                                               ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -1463,19 +1461,6 @@
 
                             <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,14,0,12" />
 
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="鼠标追光" Foreground="{DynamicResource TextBrush}" FontSize="13" />
-                                    <TextBlock Text="玻璃高光与背景光斑跟随鼠标" Style="{StaticResource MutedTextStyle}" />
-                                </StackPanel>
-                                <CheckBox Grid.Column="1" x:Name="SpecularSwitch" Style="{StaticResource SwitchStyle}"
-                                          IsChecked="True" VerticalAlignment="Center"
-                                          Checked="SpecularSwitch_Changed" Unchecked="SpecularSwitch_Changed" />
-                            </Grid>
                             <Grid Margin="0,0,0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -1483,7 +1468,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="减少动态效果" Foreground="{DynamicResource TextBrush}" FontSize="13" />
-                                    <TextBlock Text="暂停背景流动与高光漂移，保留静态液态玻璃" Style="{StaticResource MutedTextStyle}" />
+                                    <TextBlock Text="暂停背景流动，保留静态液态玻璃" Style="{StaticResource MutedTextStyle}" />
                                 </StackPanel>
                                 <CheckBox Grid.Column="1" x:Name="ReduceMotionSwitch" Style="{StaticResource SwitchStyle}"
                                           VerticalAlignment="Center"

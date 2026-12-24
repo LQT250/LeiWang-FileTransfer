@@ -1,20 +1,21 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 
 namespace LeiWang;
 
 /// <summary>
 /// 动态液态玻璃背景：低分辨率逐像素渲染柔和的光斑 / 绸带 / 星河，再放大铺满窗口。
-/// 支持鼠标光斑交互、动效速度与强度调节，并随主题与配色实时变化。
+/// 使用 CompositionTarget.Rendering 与显示器刷新同步，画面高帧率且平滑；
+/// 不包含任何鼠标跟随特效，随主题、配色与动效参数实时变化。
 /// </summary>
 public sealed class LiquidBackground : FrameworkElement
 {
-    private const int InternalHeight = 132;
+    private const int InternalHeight = 112;
     private const int MinInternalWidth = 120;
-    private const int MaxInternalWidth = 300;
-    private const double FrameSeconds = 0.040;
+    private const int MaxInternalWidth = 260;
+    // 最高约 165fps：60 / 90 / 120 / 144Hz 屏幕每帧都同步渲染，超高刷屏幕则均匀降到约 120fps。
+    private const double MinFrameInterval = 1.0 / 165.0;
 
     private const int LutSize = 2048;
     private const double LutScale = LutSize / (Math.PI * 2.0);
@@ -53,22 +54,16 @@ public sealed class LiquidBackground : FrameworkElement
     private readonly float[] _blobR = new float[5];
     private readonly float[] _blobG = new float[5];
     private readonly float[] _blobB = new float[5];
-    private float _accentR, _accentG, _accentB;
 
-    private ImageBrush? _noiseBrush;
-    private double _noiseAlpha = -1;
-
-    private DispatcherTimer? _timer;
     private Window? _window;
     private bool _windowHooked;
     private bool _windowActive = true;
     private bool _loaded;
     private bool _hasResources;
     private bool _dirty = true;
-    private bool _hookedLight;
-    private DateTime _lastFrameUtc;
+    private bool _renderingHooked;
+    private double _lastRenderSeconds;
     private double _time = 4.0;
-    private Vector _pointer = new(0.26, 0.10);
 
     public LiquidBackground()
     {
@@ -120,12 +115,7 @@ public sealed class LiquidBackground : FrameworkElement
         _resolved = AppearanceManager.Resolved;
         AppearanceManager.Changed += OnAppearanceChanged;
         HookWindowEvents();
-        if (!_hookedLight)
-        {
-            LightField.Subscribe(OnLightMoved);
-            _hookedLight = true;
-        }
-        EnsureTimer();
+        EnsureRendering();
         _dirty = true;
         InvalidateVisual();
     }
@@ -135,12 +125,7 @@ public sealed class LiquidBackground : FrameworkElement
         _loaded = false;
         AppearanceManager.Changed -= OnAppearanceChanged;
         UnhookWindowEvents();
-        if (_hookedLight)
-        {
-            LightField.Unsubscribe(OnLightMoved);
-            _hookedLight = false;
-        }
-        _timer?.Stop();
+        EnsureRendering();
     }
 
     private void HookWindowEvents()
@@ -176,29 +161,19 @@ public sealed class LiquidBackground : FrameworkElement
     private void OnWindowActivated(object? sender, EventArgs e)
     {
         _windowActive = true;
-        EnsureTimer();
+        EnsureRendering();
     }
 
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
         // 窗口失焦后暂停背景逐帧渲染，重新激活时无缝继续，降低后台 CPU 占用。
         _windowActive = false;
-        EnsureTimer();
+        EnsureRendering();
     }
 
     private void OnWindowStateChanged(object? sender, EventArgs e)
     {
-        EnsureTimer();
-    }
-
-    private void OnLightMoved(Vector point)
-    {
-        _pointer = point;
-        if (_loaded && !_resolved.AnimationsEnabled && _resolved.SpecularEnabled)
-        {
-            _dirty = true;
-            InvalidateVisual();
-        }
+        EnsureRendering();
     }
 
     private void OnAppearanceChanged(object? sender, EventArgs e)
@@ -208,57 +183,58 @@ public sealed class LiquidBackground : FrameworkElement
         bool themeChanged = previous.IsDark != _resolved.IsDark || previous.Palette.Id != _resolved.Palette.Id;
         if (themeChanged)
         {
-            // 主题或配色变化后，底图渐变与噪点都要按新色板重建。
-            _noiseBrush = null;
+            // 主题或配色变化后，底图渐变要按新色板重建。
             _bitmap = null;
             _hasResources = false;
             EnsureResources();
         }
         _dirty = true;
-        EnsureTimer();
+        EnsureRendering();
         InvalidateVisual();
     }
 
-    private void EnsureTimer()
+    private void EnsureRendering()
     {
         Window? window = _window ?? Window.GetWindow(this);
         bool minimized = window is not null && window.WindowState == WindowState.Minimized;
         bool shouldRun = _loaded && _windowActive && !minimized && _resolved.AnimationsEnabled && IsVisible;
         if (shouldRun)
         {
-            if (_timer is null)
+            if (!_renderingHooked)
             {
-                _timer = new DispatcherTimer(DispatcherPriority.Render)
-                {
-                    Interval = TimeSpan.FromMilliseconds(FrameSeconds * 1000.0)
-                };
-                _timer.Tick += OnTick;
-            }
-            if (!_timer.IsEnabled)
-            {
-                _lastFrameUtc = DateTime.UtcNow;
-                _timer.Start();
+                _lastRenderSeconds = 0;
+                CompositionTarget.Rendering += OnRendering;
+                _renderingHooked = true;
             }
         }
-        else
+        else if (_renderingHooked)
         {
-            _timer?.Stop();
+            CompositionTarget.Rendering -= OnRendering;
+            _renderingHooked = false;
         }
     }
 
-    private void OnTick(object? sender, EventArgs e)
+    private void OnRendering(object? sender, EventArgs e)
     {
-        if (!_loaded || !_resolved.AnimationsEnabled || _bitmap is null)
+        if (!_loaded || !_windowActive || !_resolved.AnimationsEnabled || _bitmap is null)
         {
             return;
         }
-        if (Window.GetWindow(this) is { WindowState: WindowState.Minimized })
+        double now = e is RenderingEventArgs rendering
+            ? rendering.RenderingTime.TotalSeconds
+            : Environment.TickCount64 / 1000.0;
+        if (_lastRenderSeconds <= 0)
+        {
+            _lastRenderSeconds = now;
+            return;
+        }
+        double dt = now - _lastRenderSeconds;
+        if (dt < MinFrameInterval)
         {
             return;
         }
-        DateTime now = DateTime.UtcNow;
-        double dt = Math.Clamp((now - _lastFrameUtc).TotalSeconds, 0.0, 0.1);
-        _lastFrameUtc = now;
+        _lastRenderSeconds = now;
+        dt = Math.Clamp(dt, 0.0, 0.1);
         _time += dt * _resolved.Speed;
         RenderFrame();
         InvalidateVisual();
@@ -267,41 +243,6 @@ public sealed class LiquidBackground : FrameworkElement
     // ------------------------------------------------------------------
     // 资源与预计算
     // ------------------------------------------------------------------
-    private void EnsureNoiseBrush()
-    {
-        double targetAlpha = _resolved.IsDark ? 22 : 12;
-        if (_noiseBrush is not null && Math.Abs(_noiseAlpha - targetAlpha) < 0.01)
-        {
-            return;
-        }
-        const int size = 96;
-        byte[] pixels = new byte[size * size * 4];
-        var random = new Random(778899);
-        bool dark = _resolved.IsDark;
-        for (int i = 0; i < size * size; i++)
-        {
-            byte alpha = (byte)random.Next(0, (int)targetAlpha + 1);
-            byte tone = dark ? (byte)255 : (byte)10;
-            pixels[i * 4] = tone;
-            pixels[i * 4 + 1] = tone;
-            pixels[i * 4 + 2] = tone;
-            pixels[i * 4 + 3] = alpha;
-        }
-        var bitmap = new WriteableBitmap(size, size, 96, 96, PixelFormats.Bgra32, null);
-        bitmap.WritePixels(new Int32Rect(0, 0, size, size), pixels, size * 4, 0);
-        bitmap.Freeze();
-        var brush = new ImageBrush(bitmap)
-        {
-            TileMode = TileMode.Tile,
-            Viewport = new Rect(0, 0, size, size),
-            ViewportUnits = BrushMappingMode.Absolute,
-            Stretch = Stretch.Fill
-        };
-        brush.Freeze();
-        _noiseBrush = brush;
-        _noiseAlpha = targetAlpha;
-    }
-
     private void EnsureResources()
     {
         double width = ActualWidth;
@@ -376,7 +317,7 @@ public sealed class LiquidBackground : FrameworkElement
         float bg1R = r.Bg1.R / 255f, bg1G = r.Bg1.G / 255f, bg1B = r.Bg1.B / 255f;
         float bg2R = r.Bg2.R / 255f, bg2G = r.Bg2.G / 255f, bg2B = r.Bg2.B / 255f;
         float bg3R = r.Bg3.R / 255f, bg3G = r.Bg3.G / 255f, bg3B = r.Bg3.B / 255f;
-        double vignetteStrength = r.IsDark ? 0.52 : 0.30;
+        double vignetteStrength = r.IsDark ? 0.26 : 0.22;
         var random = new Random(424242);
         int pixelIndex = 0;
         for (int j = 0; j < targetHeight; j++)
@@ -435,9 +376,6 @@ public sealed class LiquidBackground : FrameworkElement
             _blobG[k] = c.G / 255f;
             _blobB[k] = c.B / 255f;
         }
-        _accentR = r.Accent.R / 255f;
-        _accentG = r.Accent.G / 255f;
-        _accentB = r.Accent.B / 255f;
     }
 
     // ------------------------------------------------------------------
@@ -461,12 +399,6 @@ public sealed class LiquidBackground : FrameworkElement
             RenderFrame();
         }
         drawingContext.DrawImage(_bitmap, new Rect(0, 0, width, height));
-
-        EnsureNoiseBrush();
-        if (_noiseBrush is not null)
-        {
-            drawingContext.DrawRectangle(_noiseBrush, null, new Rect(0, 0, width, height));
-        }
     }
 
     private void RenderFrame()
@@ -522,31 +454,6 @@ public sealed class LiquidBackground : FrameworkElement
         }
     }
 
-    private void AddPointerGlow(ref float r, ref float g, ref float b, float x, float y, float pX, float pY, float invR2, float strength, bool dark)
-    {
-        float dx = x - pX;
-        float dy = y - pY;
-        float f = 1f - (dx * dx + dy * dy) * invR2;
-        if (f <= 0f)
-        {
-            return;
-        }
-        f *= f;
-        float w = f * strength;
-        if (dark)
-        {
-            r += (0.65f * _accentR + 0.35f) * w * (1f - r);
-            g += (0.65f * _accentG + 0.35f) * w * (1f - g);
-            b += (0.65f * _accentB + 0.35f) * w * (1f - b);
-        }
-        else
-        {
-            r += (_accentR - r) * w;
-            g += (_accentG - g) * w;
-            b += (_accentB - b) * w;
-        }
-    }
-
     private void RenderAurora()
     {
         double t = _time * 0.42;
@@ -569,13 +476,6 @@ public sealed class LiquidBackground : FrameworkElement
             float radius = 0.30f + 0.055f * (k % 3) + 0.02f * k;
             invR2[k] = 1f / (radius * radius);
         }
-        float pX = (float)((_pointer.X - 0.5) * _aspect);
-        float pY = (float)(_pointer.Y - 0.5);
-        const float pointerRadius = 0.34f;
-        float pointerInvR2 = 1f / (pointerRadius * pointerRadius);
-        float pointerStrength = (0.55f + 0.35f * (float)_resolved.Intensity) * (dark ? 0.55f : 0.42f);
-        bool showPointer = _resolved.SpecularEnabled;
-
         // 预计算每帧的三角项
         float cosT1 = (float)Math.Cos(t * 0.55), sinT1 = (float)Math.Sin(t * 0.55);
         float cosT2 = (float)Math.Cos(t * 0.30), sinT2 = (float)Math.Sin(t * 0.30);
@@ -621,11 +521,6 @@ public sealed class LiquidBackground : FrameworkElement
                     }
                 }
 
-                if (showPointer)
-                {
-                    AddPointerGlow(ref r, ref g, ref b, wx, wy, pX, pY, pointerInvR2, pointerStrength, dark);
-                }
-
                 int offset = index * 4;
                 r = Clamp01(r * vignette[index] + dither[index]);
                 g = Clamp01(g * vignette[index] + dither[index]);
@@ -645,13 +540,6 @@ public sealed class LiquidBackground : FrameworkElement
         float strength = 0.42f + 0.58f * (float)_resolved.Intensity;
         float cosT1 = (float)Math.Cos(t * 0.33), sinT1 = (float)Math.Sin(t * 0.33);
         float cosT2 = (float)Math.Cos(t * 0.27), sinT2 = (float)Math.Sin(t * 0.27);
-        float pX = (float)((_pointer.X - 0.5) * _aspect);
-        float pY = (float)(_pointer.Y - 0.5);
-        const float pointerRadius = 0.36f;
-        float pointerInvR2 = 1f / (pointerRadius * pointerRadius);
-        float pointerStrength = (0.5f + 0.35f * (float)_resolved.Intensity) * (dark ? 0.5f : 0.35f);
-        bool showPointer = _resolved.SpecularEnabled;
-
         int width = _width;
         int height = _height;
         float[] colX = _colX;
@@ -683,11 +571,6 @@ public sealed class LiquidBackground : FrameworkElement
                     float band = 0.5f + 0.5f * sinLut[(baseIndex + k * 512) & (LutSize - 1)];
                     band = band * band * band;
                     AddBlob(ref r, ref g, ref b, k, band * strength * 0.72f, dark, 0.78f);
-                }
-
-                if (showPointer)
-                {
-                    AddPointerGlow(ref r, ref g, ref b, x, y, pX, pY, pointerInvR2, pointerStrength, dark);
                 }
 
                 int offset = index * 4;
@@ -723,12 +606,6 @@ public sealed class LiquidBackground : FrameworkElement
             invR2[k] = 1f / (radius * radius);
             colorIndex[k] = k % 4 switch { 0 => 0, 1 => 2, 2 => 3, _ => 4 };
         }
-        float pX = (float)((_pointer.X - 0.5) * _aspect);
-        float pY = (float)(_pointer.Y - 0.5);
-        const float pointerRadius = 0.34f;
-        float pointerInvR2 = 1f / (pointerRadius * pointerRadius);
-        float pointerStrength = (0.55f + 0.35f * (float)_resolved.Intensity) * (dark ? 0.5f : 0.38f);
-        bool showPointer = _resolved.SpecularEnabled;
         float cosT = (float)Math.Cos(t * 0.2), sinT = (float)Math.Sin(t * 0.2);
 
         int width = _width;
@@ -768,11 +645,6 @@ public sealed class LiquidBackground : FrameworkElement
                         f *= f;
                         AddBlob(ref r, ref g, ref b, colorIndex[k], f * strength * 0.82f, dark, 0.75f);
                     }
-                }
-
-                if (showPointer)
-                {
-                    AddPointerGlow(ref r, ref g, ref b, x, y, pX, pY, pointerInvR2, pointerStrength, dark);
                 }
 
                 int offset = index * 4;
