@@ -58,7 +58,7 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 - Three animated backdrop modes — Aurora, Silk and Nebula — with glass highlights and background light pools that follow the pointer smoothly; rendering pauses automatically when the window is unfocused or minimized
 - Click the gear in the title bar to open Appearance Settings: theme, palette, backdrop mode, animation speed, animation intensity, glass opacity, pointer highlight and reduce motion; changes preview live and are saved to `%LOCALAPPDATA%\LeiWang\appearance.json`
 - The browser directory page automatically shares the same theme, palette and animation settings as the desktop window, and adds a search filter for folders with many files
-- The setup wizard uses the same dark liquid-glass style, with per-monitor DPI awareness and long-path support
+- The setup wizard uses a simple standard Windows interface; offline installation shows live progress and percentage while extracting
 
 ---
 

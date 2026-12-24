@@ -63,43 +63,79 @@ public static class InstallEngine
 
         string tempZip = Path.Combine(Path.GetTempPath(), "LeiWangSetup_" + Guid.NewGuid().ToString("N") + ".zip");
         string tempExtract = Path.Combine(Path.GetTempPath(), "LeiWangSetup_" + Guid.NewGuid().ToString("N"));
+        bool embedded = HasEmbeddedPayload;
+        int extractStart = embedded ? 18 : 70;
+        const int ExtractEnd = 90;
+        const int MoveEnd = 99;
+
+        object percentLock = new object();
+        int lastPercent = -1;
+        Action<int> reportPercent = value =>
+        {
+            int toReport;
+            lock (percentLock)
+            {
+                int clamped = Math.Max(0, Math.Min(100, value));
+                if (clamped <= lastPercent)
+                {
+                    return;
+                }
+                lastPercent = clamped;
+                toReport = clamped;
+            }
+            percent?.Report(toReport);
+        };
 
         try
         {
-            if (HasEmbeddedPayload)
+            reportPercent(0);
+            if (embedded)
             {
-                Emit(log, "正在读取内置安装包，无需联网…");
-                await ExtractEmbeddedPayloadAsync(tempZip, percent, cancellationToken);
+                Emit(log, "正在读取内置安装包（无需联网）…");
+                await ExtractEmbeddedPayloadAsync(tempZip, reportPercent, extractStart, cancellationToken);
                 Emit(log, "安装包读取完成。");
             }
             else
             {
-                await DownloadAsync(tempZip, log, percent, cancellationToken);
+                Emit(log, "正在从 GitHub 下载最新版本…");
+                await DownloadAsync(tempZip, log, reportPercent, extractStart, cancellationToken);
             }
 
-            Emit(log, "正在解压…");
-            percent?.Report(0);
-            Directory.CreateDirectory(tempExtract);
-            ZipFile.ExtractToDirectory(tempZip, tempExtract);
+            Emit(log, "正在解压安装文件…");
+            reportPercent(extractStart);
+            await Task.Run(
+                () => ExtractZipWithProgress(tempZip, tempExtract, reportPercent, extractStart, ExtractEnd, cancellationToken),
+                cancellationToken);
 
             string exePath = LocateAppExe(tempExtract);
             string sourceDirectory = Path.GetDirectoryName(exePath);
-            Emit(log, "正在写入安装目录：" + installDirectory);
-            MoveDirectory(sourceDirectory, installDirectory);
+            Emit(log, "正在写入安装目录…");
+            reportPercent(ExtractEnd);
+            await Task.Run(
+                () => MoveDirectory(sourceDirectory, installDirectory, reportPercent, ExtractEnd, MoveEnd, cancellationToken),
+                cancellationToken);
 
-            if (desktopShortcut)
+            if (desktopShortcut || startMenuShortcut)
             {
-                string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                CreateShortcut(Path.Combine(desktop, "雷网文件传输.lnk"), appExePath, installDirectory, log);
-            }
-
-            if (startMenuShortcut)
-            {
-                string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-                CreateShortcut(Path.Combine(programs, "雷网文件传输.lnk"), appExePath, installDirectory, log);
+                Emit(log, "正在创建快捷方式…");
+                await Task.Run(() =>
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (desktopShortcut)
+                    {
+                        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                        CreateShortcut(Path.Combine(desktop, "雷网文件传输.lnk"), appExePath, installDirectory, log);
+                    }
+                    if (startMenuShortcut)
+                    {
+                        string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                        CreateShortcut(Path.Combine(programs, "雷网文件传输.lnk"), appExePath, installDirectory, log);
+                    }
+                }, cancellationToken);
             }
 
             Emit(log, "安装完成：" + appExePath);
+            reportPercent(100);
 
             if (launchAfterInstall)
             {
@@ -151,7 +187,7 @@ public static class InstallEngine
     }
 
     private static async Task ExtractEmbeddedPayloadAsync(
-        string destination, IProgress<int> percent, CancellationToken cancellationToken)
+        string destination, Action<int> reportPercent, int endPercent, CancellationToken cancellationToken)
     {
         using (Stream source = typeof(InstallEngine).Assembly.GetManifestResourceStream(EmbeddedPayloadName))
         {
@@ -172,15 +208,16 @@ public static class InstallEngine
                     copied += read;
                     if (total > 0)
                     {
-                        percent?.Report((int)(copied * 100 / total));
+                        reportPercent((int)(copied * endPercent / total));
                     }
                 }
             }
         }
+        reportPercent(endPercent);
     }
 
     private static async Task DownloadAsync(
-        string destination, IProgress<string> log, IProgress<int> percent, CancellationToken cancellationToken)
+        string destination, IProgress<string> log, Action<int> reportPercent, int endPercent, CancellationToken cancellationToken)
     {
         Exception lastError = null;
         foreach (string url in GetDownloadUrls())
@@ -190,13 +227,15 @@ public static class InstallEngine
             {
                 using (var client = new WebClient())
                 {
-                    client.DownloadProgressChanged += (s, e) => percent?.Report(e.ProgressPercentage);
+                    client.DownloadProgressChanged += (s, e) =>
+                        reportPercent(e.ProgressPercentage * endPercent / 100);
                     using (cancellationToken.Register(client.CancelAsync))
                     {
                         await client.DownloadFileTaskAsync(new Uri(url), destination);
                     }
                 }
                 cancellationToken.ThrowIfCancellationRequested();
+                reportPercent(endPercent);
                 Emit(log, "下载完成。");
                 return;
             }
@@ -214,6 +253,75 @@ public static class InstallEngine
         throw new InvalidOperationException(
             "所有下载地址都失败了。请检查网络后重试，或直接在浏览器打开 " + RepoUrl + "/releases 手动下载压缩包。",
             lastError);
+    }
+
+    private static void ExtractZipWithProgress(
+        string zipPath,
+        string destination,
+        Action<int> reportPercent,
+        int startPercent,
+        int endPercent,
+        CancellationToken cancellationToken)
+    {
+        string destinationRoot = Path.GetFullPath(destination);
+        if (!destinationRoot.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
+        {
+            destinationRoot += Path.DirectorySeparatorChar;
+        }
+        Directory.CreateDirectory(destinationRoot);
+        reportPercent(startPercent);
+
+        using (ZipArchive archive = ZipFile.OpenRead(zipPath))
+        {
+            long totalBytes = 0;
+            foreach (ZipArchiveEntry entry in archive.Entries)
+            {
+                totalBytes += Math.Max(0, entry.Length);
+            }
+            if (totalBytes <= 0)
+            {
+                totalBytes = 1;
+            }
+
+            long completedBytes = 0;
+            byte[] buffer = new byte[81920];
+            foreach (ZipArchiveEntry entry in archive.Entries)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string fullPath = Path.GetFullPath(Path.Combine(destinationRoot, entry.FullName));
+                if (!fullPath.StartsWith(destinationRoot, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new IOException("安装包中包含非法路径：" + entry.FullName);
+                }
+
+                if (string.IsNullOrEmpty(entry.Name))
+                {
+                    Directory.CreateDirectory(fullPath);
+                    continue;
+                }
+
+                string parent = Path.GetDirectoryName(fullPath);
+                if (!string.IsNullOrEmpty(parent))
+                {
+                    Directory.CreateDirectory(parent);
+                }
+
+                using (Stream input = entry.Open())
+                using (var output = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920))
+                {
+                    int read;
+                    while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        output.Write(buffer, 0, read);
+                        completedBytes += read;
+                        int mapped = startPercent + (int)((long)(endPercent - startPercent) * Math.Min(completedBytes, totalBytes) / totalBytes);
+                        reportPercent(mapped);
+                    }
+                }
+            }
+        }
+        reportPercent(endPercent);
     }
 
     private static string LocateAppExe(string root)
@@ -247,33 +355,76 @@ public static class InstallEngine
         return best;
     }
 
-    private static void MoveDirectory(string source, string target)
+    private static void MoveDirectory(
+        string source,
+        string target,
+        Action<int> reportPercent,
+        int startPercent,
+        int endPercent,
+        CancellationToken cancellationToken)
     {
         if (Directory.Exists(target))
         {
             Directory.Delete(target, true);
         }
+        reportPercent(startPercent);
         try
         {
             Directory.Move(source, target);
         }
         catch (IOException)
         {
-            CopyDirectory(source, target);
+            CopyDirectory(source, target, reportPercent, startPercent, endPercent, cancellationToken);
             Directory.Delete(source, true);
         }
+        reportPercent(endPercent);
     }
 
-    private static void CopyDirectory(string source, string target)
+    private static void CopyDirectory(
+        string source,
+        string target,
+        Action<int> reportPercent,
+        int startPercent,
+        int endPercent,
+        CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(target);
         foreach (string directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(Path.Combine(target, directory.Substring(source.Length + 1)));
         }
-        foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+
+        string[] files = Directory.GetFiles(source, "*", SearchOption.AllDirectories);
+        long totalBytes = 0;
+        foreach (string file in files)
         {
-            File.Copy(file, Path.Combine(target, file.Substring(source.Length + 1)), true);
+            totalBytes += new FileInfo(file).Length;
+        }
+        if (totalBytes <= 0)
+        {
+            totalBytes = 1;
+        }
+
+        long completedBytes = 0;
+        byte[] buffer = new byte[81920];
+        foreach (string file in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string targetFile = Path.Combine(target, file.Substring(source.Length + 1));
+            using (var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var output = new FileStream(targetFile, FileMode.Create, FileAccess.Write, FileShare.None, 81920))
+            {
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    output.Write(buffer, 0, read);
+                    completedBytes += read;
+                    int mapped = startPercent + (int)((long)(endPercent - startPercent) * Math.Min(completedBytes, totalBytes) / totalBytes);
+                    reportPercent(mapped);
+                }
+            }
         }
     }
 
