@@ -9,7 +9,7 @@
     <AssemblyName>雷网文件传输</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.5.2</Version>
+    <Version>3.0.2</Version>
     <Description>局域网、网线与雷电线直连文件传输工具</Description>
     <DefaultItemExcludes>$(DefaultItemExcludes);Installer\**</DefaultItemExcludes>
   </PropertyGroup>
