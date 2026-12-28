@@ -1125,9 +1125,14 @@
                             </Border>
                             <WrapPanel Margin="0,0,0,2">
                                 <TextBlock Text="访问凭证" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="TokenTextBlock" Text="—" FontFamily="Consolas" FontSize="16"
-                                           FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
-                                           VerticalAlignment="Center" Margin="0,0,14,0" />
+                                <TextBox x:Name="TokenTextBlock" Text="—" FontFamily="Consolas" FontSize="16"
+                                         FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
+                                         Background="Transparent" BorderThickness="0" Padding="0"
+                                         IsReadOnly="True" IsReadOnlyCaretVisible="True"
+                                         VerticalAlignment="Center" VerticalContentAlignment="Center"
+                                         MinWidth="180" Margin="0,0,10,0" />
+                                <local:GlassButton Content="复制凭证" Style="{StaticResource ButtonStyle}"
+                                                   Margin="0,0,10,0" Click="CopyToken_Click" />
                                 <local:GlassButton Content="重新生成凭证（旧凭证立即失效）" Style="{StaticResource ButtonStyle}"
                                                    Click="RegenerateToken_Click" />
                             </WrapPanel>

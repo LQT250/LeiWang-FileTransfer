@@ -377,6 +377,19 @@ public partial class MainWindow : Window
         LogSend("[复制] 已复制 SHA-256 证书指纹");
     }
 
+    private void CopyToken_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null || string.IsNullOrEmpty(_server.Token))
+        {
+            MessageBox.Show(this, "请先启动传输服务。", "尚未启动",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        Clipboard.SetText(ShareServer.FormatToken(_server.Token));
+        LogSend("[复制] 已复制访问凭证");
+    }
+
     private void CopyUrl_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrEmpty(_currentShareUrl))

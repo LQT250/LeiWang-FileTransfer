@@ -34,6 +34,7 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 - Automatically detects network adapters and prefers the wired / Thunderbolt one, skipping virtual adapters, VPNs and Bluetooth
 - Optional "pack into ZIP before transfer" — noticeably faster when you have many small files
 - If the port is taken, it retries the next 50 ports automatically
+- The access credential is shown in a monospace field you can select with the mouse, plus a dedicated "copy credential" button; the address and certificate fingerprint each have their own copy buttons
 - One click to open the Windows Firewall port, one click to set a direct-connection static IP (requires admin)
 - "Browser self-test" verifies the share works from the same machine
 - Live log: who connected, which file finished downloading
