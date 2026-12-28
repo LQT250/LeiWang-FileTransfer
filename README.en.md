@@ -78,7 +78,7 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 
 ### 1. Download and install (recommended: offline setup)
 
-Grab `LeiWang-Offline-Setup.exe` (about 110 MB, including roughly 36 MB of sync engine) from the [Releases](../../releases) page. **The complete program is bundled inside this exe, so it installs without any network access** — ideal for machines that cannot reach GitHub or have unstable connections. Its Chinese wizard follows Welcome → Options → Confirm → Install → Finish, and offers desktop / Start-menu shortcuts.
+Grab `LeiWang-Offline-Setup.exe` (about 85 MB; the bundled sync engine is roughly 36 MB once extracted) from the [Releases](../../releases) page. **The complete program is bundled inside this exe, so it installs without any network access** — ideal for machines that cannot reach GitHub or have unstable connections. Its Chinese wizard follows Welcome → Options → Confirm → Install → Finish, and offers desktop / Start-menu shortcuts.
 
 If your network is fine and you prefer a tiny download, use `LeiWang-Installer.exe` instead (about 120 KB online downloader); it fetches the latest version from GitHub during installation.
 
