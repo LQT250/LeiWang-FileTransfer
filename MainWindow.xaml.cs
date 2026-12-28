@@ -952,10 +952,35 @@ public partial class MainWindow : Window
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
+    private const int WmEnterSizeMove = 0x0231;
+    private const int WmExitSizeMove = 0x0232;
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
         ApplyRoundedWindowCorners();
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+        {
+            source.AddHook(WindowMessageHook);
+        }
+    }
+
+    /// <summary>
+    /// 拖动或缩放窗口时暂停界面渲染，让窗口紧跟鼠标；松开后恢复。
+    /// 只暂停画面刷新，文件传输服务、下载等后台任务继续运行。
+    /// </summary>
+    private IntPtr WindowMessageHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        switch (msg)
+        {
+            case WmEnterSizeMove:
+                Backdrop.SuspendRendering();
+                break;
+            case WmExitSizeMove:
+                Backdrop.ResumeRendering();
+                break;
+        }
+        return IntPtr.Zero;
     }
 
     private void ApplyRoundedWindowCorners()
@@ -1232,6 +1257,7 @@ public partial class MainWindow : Window
         _lifetimeCancellation.Cancel();
         _downloadCancellation?.Cancel();
         StopServer();
+        _syncthing?.Dispose();
         AppearanceManager.Flush();
         base.OnClosing(e);
     }

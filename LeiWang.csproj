@@ -9,8 +9,17 @@
     <AssemblyName>雷网文件传输</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>3.0.2</Version>
+    <Version>3.1.0</Version>
     <Description>局域网、网线与雷电线直连文件传输工具</Description>
     <DefaultItemExcludes>$(DefaultItemExcludes);Installer\**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <!-- 把内置的 Syncthing 随生成与发布一起复制到 syncthing 子目录（只保留 Windows 需要的文件）。 -->
+  <ItemGroup Condition="Exists('vendor\syncthing')">
+    <None Include="vendor\syncthing\**\*"
+          Exclude="vendor\syncthing\**\*.log;vendor\syncthing\**\*.tmp;vendor\syncthing\etc\**;vendor\syncthing\metadata\**"
+          Link="syncthing\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -47,3 +47,6 @@ error.log
 *.snupkg
 nuget.exe
 packages/
+
+# 内置 Syncthing 二进制（发布时由构建流程下载）
+vendor/syncthing/

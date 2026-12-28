@@ -11,6 +11,7 @@
         FontFamily="Microsoft YaHei UI" FontSize="13"
         SnapsToDevicePixels="True" UseLayoutRounding="True"
         StateChanged="MainWindow_StateChanged"
+        Loaded="Window_Loaded"
         PreviewKeyDown="MainWindow_PreviewKeyDown">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="48" ResizeBorderThickness="6" CornerRadius="0"
@@ -714,7 +715,7 @@
             <Style.Triggers>
                 <EventTrigger RoutedEvent="Loaded">
                     <BeginStoryboard>
-                        <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="30">
+                        <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="24">
                             <DoubleAnimation Storyboard.TargetProperty="Opacity"
                                              From="0.7" To="0" Duration="0:0:2.4" />
                             <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
@@ -968,9 +969,19 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="11,0,0,0">
                 <TextBlock Text="雷网文件传输" FontSize="15.5" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="局域网 / 网线 / 雷电线直连" FontSize="11"
+                <TextBlock x:Name="HeaderSubtitle" Text="局域网 / 网线 / 雷电线直连" FontSize="11"
                            Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"
                            Margin="12,2,0,0" />
+                <local:GlassButton x:Name="HomeButton" Visibility="Collapsed" Margin="12,0,0,0"
+                                   Style="{StaticResource ButtonStyle}" Padding="10,3" MinHeight="26"
+                                   Click="BackHome_Click"
+                                   WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                   VerticalAlignment="Center" Margin="0,1,5,0" />
+                        <TextBlock Text="返回主页" FontSize="12" VerticalAlignment="Center" />
+                    </StackPanel>
+                </local:GlassButton>
             </StackPanel>
             <Border Grid.Column="2" CornerRadius="14" Background="{DynamicResource ChipBrush}"
                     BorderBrush="{DynamicResource ChipBorderBrush}" BorderThickness="1" Padding="12,6"
@@ -1012,6 +1023,7 @@
 
         <!-- ===== 主内容 ===== -->
         <local:GlassTabControl Grid.Row="1" x:Name="MainTabs" Style="{StaticResource GlassTabControlStyle}"
+                               Visibility="Collapsed"
                                Margin="20,6,20,12">
             <TabItem Header="发送端" Style="{StaticResource TabItemStyle}">
                 <Grid>
@@ -1490,6 +1502,207 @@
                     </Grid>
                 </Grid>
             </local:GlassSurface>
+        </Grid>
+
+        <!-- ================= 主页面：功能选择 ================= -->
+        <Grid x:Name="HomePage" Grid.Row="1" Margin="30,4,30,24">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="900">
+                <TextBlock Text="选择要使用的功能" FontSize="26" FontWeight="Bold"
+                           Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" />
+                <TextBlock Text="局域网内两台电脑直连，不需要外网；两种功能可以同时使用"
+                           Style="{StaticResource MutedTextStyle}" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                <Grid Margin="0,26,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="22" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <local:GlassSurface Style="{StaticResource CardStyle}" Padding="24,22" Margin="0"
+                                        Cursor="Hand" MouseLeftButtonUp="OpenTransfer_Click">
+                        <StackPanel>
+                            <Border Width="46" Height="46" CornerRadius="14" HorizontalAlignment="Left"
+                                    Background="{DynamicResource AccentGradientBrush}">
+                                <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                                           Foreground="{DynamicResource OnAccentBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="文件传输" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"
+                                       Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock Text="把整个文件夹共享给对方，对方用浏览器或本程序下载"
+                                       Style="{StaticResource MutedTextStyle}" Margin="0,6,0,0"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="· 网页直接下载，手机也能用&#x0a;· 128 位凭证 + 证书指纹校验&#x0a;· 支持暂停、断点与多文件批量下载"
+                                       Style="{StaticResource MutedTextStyle}" Margin="0,12,0,0"
+                                       TextWrapping="Wrap" LineHeight="21" />
+                        </StackPanel>
+                    </local:GlassSurface>
+
+                    <local:GlassSurface Grid.Column="2" Style="{StaticResource CardStyle}" Padding="24,22" Margin="0"
+                                        Cursor="Hand" MouseLeftButtonUp="OpenSync_Click">
+                        <StackPanel>
+                            <Border Width="46" Height="46" CornerRadius="14" HorizontalAlignment="Left"
+                                    Background="{DynamicResource AccentGradientBrush}">
+                                <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                                           Foreground="{DynamicResource OnAccentBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="文件夹同步 · 预览" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"
+                                       Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock Text="两台电脑各选一个文件夹，自动双向保持内容一致"
+                                       Style="{StaticResource MutedTextStyle}" Margin="0,6,0,0"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="· 自动双向同步，改动互相同步&#x0a;· 删除的文件进回收站，可恢复&#x0a;· 图片缩略图与文本直接预览"
+                                       Style="{StaticResource MutedTextStyle}" Margin="0,12,0,0"
+                                       TextWrapping="Wrap" LineHeight="21" />
+                        </StackPanel>
+                    </local:GlassSurface>
+                </Grid>
+            </StackPanel>
+        </Grid>
+
+        <!-- ================= 文件夹同步与预览 ================= -->
+        <Grid x:Name="SyncPage" Grid.Row="1" Margin="16,4,16,14" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="352" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <local:GlassSurface Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="01  本机设备" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock Text="把下面的设备 ID 发给另一台电脑" Style="{StaticResource MutedTextStyle}"
+                                       TextWrapping="Wrap" Margin="0,0,0,8" />
+                            <TextBox x:Name="LocalDeviceIdTextBox" Style="{StaticResource TextBoxStyle}"
+                                     IsReadOnly="True" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"
+                                     Height="58" VerticalContentAlignment="Center" />
+                            <local:GlassButton Content="复制设备 ID" Style="{StaticResource ButtonStyle}"
+                                               Margin="0,8,0,0" HorizontalAlignment="Left"
+                                               Click="CopyDeviceId_Click" />
+                        </StackPanel>
+                    </local:GlassSurface>
+
+                    <local:GlassSurface Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="02  连接另一台电脑" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock Text="粘贴对方电脑上的设备 ID，两端互相添加后即自动同步"
+                                       Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                            <TextBox x:Name="RemoteDeviceIdTextBox" Style="{StaticResource TextBoxStyle}"
+                                     FontFamily="Consolas" FontSize="11" TextWrapping="Wrap" Height="52"
+                                     ToolTip="形如 XXXXXXX-XXXXXXX-…" />
+                            <local:GlassButton Content="添加并开始同步" Style="{StaticResource PrimaryButtonStyle}"
+                                               Margin="0,8,0,0" HorizontalAlignment="Left"
+                                               Click="ConnectDevice_Click" />
+                            <TextBlock x:Name="SyncDeviceStatusText" Style="{StaticResource MutedTextStyle}"
+                                       Margin="0,8,0,0" TextWrapping="Wrap" Text="尚未连接" />
+                        </StackPanel>
+                    </local:GlassSurface>
+
+                    <local:GlassSurface Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="03  同步文件夹" Style="{StaticResource SectionTitleStyle}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="SyncFolderTextBox" Style="{StaticResource TextBoxStyle}"
+                                         IsReadOnly="True" FontSize="11" />
+                                <local:GlassButton Grid.Column="1" Content="选择" Style="{StaticResource ButtonStyle}"
+                                                   Margin="8,0,0,0" Click="ChooseSyncFolder_Click" />
+                            </Grid>
+                            <local:GlassButton Content="开始同步此文件夹" Style="{StaticResource ButtonStyle}"
+                                               Margin="0,8,0,0" HorizontalAlignment="Left"
+                                               Click="StartSyncFolder_Click" />
+                            <TextBlock x:Name="SyncFolderStatusText" Style="{StaticResource MutedTextStyle}"
+                                       Margin="0,8,0,0" TextWrapping="Wrap" Text="尚未选择文件夹" />
+                        </StackPanel>
+                    </local:GlassSurface>
+
+                    <local:GlassSurface Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="04  回收站（已删除文件）" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock Text="对方删除的文件会保留 30 天，可在这里恢复"
+                                       Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                            <ListBox x:Name="TrashListBox" Height="110" FontSize="11" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <local:GlassButton Content="刷新" Style="{StaticResource ButtonStyle}"
+                                                   Click="RefreshTrash_Click" />
+                                <local:GlassButton Content="恢复所选" Style="{StaticResource ButtonStyle}"
+                                                   Click="RestoreTrash_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </local:GlassSurface>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="212" />
+                </Grid.RowDefinitions>
+
+                <local:GlassSurface Style="{StaticResource CardStyle}" Padding="12,10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <local:GlassButton Content="返回上级" Style="{StaticResource ButtonStyle}"
+                                               Click="SyncBackFolder_Click" />
+                            <local:GlassButton Content="刷新列表" Style="{StaticResource ButtonStyle}"
+                                               Click="RefreshSyncBrowse_Click" />
+                            <local:GlassButton Content="删除所选" Style="{StaticResource DangerButtonStyle}"
+                                               Click="SyncDelete_Click" />
+                            <local:GlassButton Content="打开文件夹" Style="{StaticResource ButtonStyle}"
+                                               Click="SyncOpenFolder_Click" />
+                            <TextBlock x:Name="SyncBrowsePathText" Style="{StaticResource MutedTextStyle}"
+                                       VerticalAlignment="Center" Margin="6,0,0,0" />
+                        </StackPanel>
+                        <ListBox Grid.Row="1" x:Name="SyncFileListBox" BorderThickness="0"
+                                 Background="Transparent" SelectionChanged="SyncFileListBox_SelectionChanged"
+                                 MouseDoubleClick="SyncFileListBox_MouseDoubleClick">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Width="640">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="110" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Display}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Detail}"
+                                                   Style="{StaticResource MutedTextStyle}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </local:GlassSurface>
+
+                <local:GlassSurface Grid.Row="2" Style="{StaticResource CardStyle}" Padding="12,10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="PreviewTitleText" Style="{StaticResource SectionTitleStyle}"
+                                   Text="预览" Margin="0,0,0,6" />
+                        <Image Grid.Row="1" x:Name="PreviewImage" Stretch="Uniform" Visibility="Collapsed" />
+                        <TextBox Grid.Row="1" x:Name="PreviewTextBox" Style="{StaticResource TextBoxStyle}"
+                                 Visibility="Collapsed" IsReadOnly="True" FontFamily="Consolas" FontSize="11"
+                                 AcceptsReturn="True" TextWrapping="NoWrap"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+                        <TextBlock Grid.Row="1" x:Name="PreviewHintText" Style="{StaticResource MutedTextStyle}"
+                                   Text="选中左侧文件即可预览图片或文本" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </Grid>
+                </local:GlassSurface>
+            </Grid>
         </Grid>
     </Grid>
 </Window>

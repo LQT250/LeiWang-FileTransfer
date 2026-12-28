@@ -6,6 +6,8 @@ English | [简体中文](README.md)
 
 USB drives are slow, cloud drives throttle you, and Windows file sharing needs a pile of account and permission settings. This tool splits the job into two tabs: share a folder on one PC, download it on the other. Data travels directly between the two machines — no cloud, no server in between. An Ethernet cable is enough; if both PCs have a Thunderbolt port, use a Thunderbolt cable instead and it gets roughly ten times faster.
 
+The app opens on a home page with two entries: **File Transfer** (one-off transfers) and **Folder Sync · Preview** (automatic two-way sync plus an in-app file browser and previewer).
+
 Windows 10 / 11 (x64) · .NET 8 · WPF · MIT License · no Python, no runtime to install
 
 > The user interface is currently in Chinese only. This README explains every step, so you can still use the app without reading Chinese.
@@ -52,10 +54,20 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 - Sender is read-only; any path outside the shared folder is rejected with 403
 - Chinese file and folder names fully supported
 
+**Folder sync & preview (bundled Syncthing)**
+
+- Ships with the Syncthing 2.2.0 core; the app starts and stops it automatically, so there is nothing extra to install and no web UI to open
+- Pair by **device ID**: copy your device ID on one PC, paste it on the other, and the two machines see each other
+- Pick a folder to create a fully automatic two-way sync — additions, edits and deletions on either side propagate without pressing a sync button
+- The sync index lives on each machine (`.stfolder` plus a local database), so after a network outage only the differences are exchanged
+- Browse the synced folder inside the app: double-click to enter a subfolder, single-click to preview images and text files
+- Deletions require confirmation and land in a 30-day trash, so an accidental delete can be restored from the sync page
+- Works over a plain LAN connection — no account, no cloud drive, no third-party server
+
 **Appearance**
 
 - "Bright Aurora Glass" by default — a lighter, airy deep-blue/violet liquid-glass look instead of a near-black background; switch between dark / light / follow-system (updates live when Windows toggles light or dark mode) with 6 palettes (Aurora Blue, Twilight Violet, Mint, Sunset, Rose, Black Gold)
-- Three animated backdrop modes — Aurora, Silk and Nebula — synced to the display refresh (up to about 165fps) for silky-smooth motion; rendering pauses automatically when the window is unfocused or minimized; no pointer-following light effects, so lower-end PCs stay responsive
+- Three animated backdrop modes — Aurora, Silk and Nebula — rendered frame by frame with no frame-rate cap, matching the display refresh; backdrop redraw pauses while the window is being dragged or resized so the window stays responsive (running transfers and syncs are unaffected), and also pauses when the window is unfocused or minimized
 - Click the gear in the title bar to open Appearance Settings: theme, palette, backdrop mode, animation speed, animation intensity, glass opacity and reduce motion; changes preview live and are saved to `%LOCALAPPDATA%\LeiWang\appearance.json`
 - The browser directory page automatically shares the same theme, palette and animation settings as the desktop window, and adds a search filter for folders with many files
 - The setup wizard uses a simple standard Windows interface; offline installation shows live progress and percentage while extracting
@@ -66,7 +78,7 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 
 ### 1. Download and install (recommended: offline setup)
 
-Grab `LeiWang-Offline-Setup.exe` (about 70 MB) from the [Releases](../../releases) page. **The complete program is bundled inside this exe, so it installs without any network access** — ideal for machines that cannot reach GitHub or have unstable connections. Its Chinese wizard follows Welcome → Options → Confirm → Install → Finish, and offers desktop / Start-menu shortcuts.
+Grab `LeiWang-Offline-Setup.exe` (about 110 MB, including roughly 36 MB of sync engine) from the [Releases](../../releases) page. **The complete program is bundled inside this exe, so it installs without any network access** — ideal for machines that cannot reach GitHub or have unstable connections. Its Chinese wizard follows Welcome → Options → Confirm → Install → Finish, and offers desktop / Start-menu shortcuts.
 
 If your network is fine and you prefer a tiny download, use `LeiWang-Installer.exe` instead (about 120 KB online downloader); it fetches the latest version from GitHub during installation.
 
@@ -117,6 +129,17 @@ A Thunderbolt cable carries PCIe traffic, so using it as an Ethernet link is rou
 5. Alternatively, open the complete address in any phone or tablet browser — no app needed on that device. See the FAQ for the expected self-signed-certificate warning
 6. To revoke an address, click "重新生成凭证" (regenerate credential) on the sender and share the new address
 
+### 6. Folder sync and preview (keep both PCs in agreement)
+
+1. Connect the two computers as described above (cable, Thunderbolt or the same router)
+2. On **both** PCs open the app → choose "文件夹同步 · 预览" (folder sync · preview) on the home page → card 01 shows this machine's device ID; click copy
+3. On **PC A**, paste PC B's device ID into card 02 and click "连接另一台电脑" (connect device); then do the same on **PC B** with PC A's ID — pairing must be added on both sides
+4. On **one** PC choose the folder to sync in card 03 and click "开始同步" (start syncing); once the other side accepts the share, two-way sync is established
+5. From then on, any add/edit/delete on either side syncs automatically; the right-hand pane browses that folder — double-click to enter a subfolder, single-click to preview images or text
+6. Deleting a file asks for confirmation first, and the removed content goes to a trash kept for 30 days — select it in card 04 and click "恢复到原位置" (restore) when needed
+
+> Syncing uses Syncthing's default port **22000 (TCP + UDP)** plus **21027 UDP** for LAN discovery. If the two machines never connect, allow those ports on both sides (Windows Firewall asks on first launch — choose Allow).
+
 ---
 
 ## Build from source
@@ -148,28 +171,33 @@ Or just open `LeiWang.sln` in Visual Studio 2022.
 
 > When sharing the result, zip the **entire output folder**. Sending only the exe will not run.
 
+**About the bundled Syncthing**: folder sync depends on `syncthing.exe` (about 36 MB), and the binary is not committed (see `.gitignore`). Before building locally, extract [Syncthing v2.2.0 windows-amd64](https://github.com/syncthing/syncthing/releases/tag/v2.2.0) into `vendor/syncthing/` (so that `vendor/syncthing/syncthing.exe` exists); the build copies it into the `syncthing/` subfolder of the output. The GitHub Actions workflow in this repository performs this download automatically. Building and running without that folder is fine if you only need file transfer — the sync page will simply report that the engine is missing.
+
 ---
 
 ## Project structure
 
 ```
 LeiWangCSharp/
-├─ LeiWang.csproj        WPF project (net8.0-windows, win-x64)
-├─ App.xaml(.cs)         Entry point and global exception logging
-├─ MainWindow.xaml(.cs)  Main window: sender and receiver tabs, appearance drawer
-├─ ShareServer.cs        Sender mandatory-HTTPS server, random credentials and downloads
-├─ RateLimiter.cs        Per-IP credential failure tracking and temporary blocking
-├─ Installer/            Setup wizard (offline bundled build / tiny online downloader)
-├─ ReceiverService.cs    Receiver-side directory parsing and recursive download
-├─ NetworkService.cs     Adapter enumeration, static IP, firewall rules, size formatting
-├─ AppearanceSettings.cs Appearance model, palette catalog and persistence
-├─ ThemeTokens.cs        Theme resolution, dynamic resource injection and page CSS variables
-├─ LiquidBackground.cs   Animated liquid backdrop: aurora / silk / nebula (refresh-synced)
-├─ GlassSurface.cs       Liquid-glass surface with glass base, gloss and separate shadow
-├─ GlassButton.cs        Glass button with a separate shadow layer
-├─ GlassTabControl.cs    Segmented tabs with a sliding capsule indicator
-├─ app.manifest          High-DPI (PerMonitorV2) and long-path manifest
-└─ app.ico               Application icon
+├─ LeiWang.csproj         WPF project (net8.0-windows, win-x64)
+├─ App.xaml(.cs)          Entry point and global exception logging
+├─ MainWindow.xaml(.cs)   Main window: home page, sender and receiver tabs, appearance drawer
+├─ MainWindow.Sync.cs     Sync page: pairing, folder setup, browsing, image/text preview, trash
+├─ SyncthingService.cs    Lifecycle and REST management of the bundled Syncthing core
+├─ ShareServer.cs         Sender mandatory-HTTPS server, random credentials and downloads
+├─ RateLimiter.cs         Per-IP credential failure tracking and temporary blocking
+├─ Installer/             Setup wizard (offline bundled build / tiny online downloader)
+├─ ReceiverService.cs     Receiver-side directory parsing and recursive download
+├─ NetworkService.cs      Adapter enumeration, static IP, firewall rules, size formatting
+├─ AppearanceSettings.cs  Appearance model, palette catalog and persistence
+├─ ThemeTokens.cs         Theme resolution, dynamic resource injection and page CSS variables
+├─ LiquidBackground.cs    Animated liquid backdrop: aurora / silk / nebula (uncapped, refresh-matched)
+├─ GlassSurface.cs        Liquid-glass surface with glass base, gloss and separate shadow
+├─ GlassButton.cs         Glass button with a separate shadow layer
+├─ GlassTabControl.cs     Segmented tabs with a sliding capsule indicator
+├─ vendor/syncthing/      Syncthing binary (not committed; place it before building)
+├─ app.manifest           High-DPI (PerMonitorV2) and long-path manifest
+└─ app.ico                Application icon
 ```
 
 ## How it works
@@ -183,6 +211,7 @@ LeiWangCSharp/
 3. The complete address carries the certificate's SHA-256 fingerprint in its `#cert=` fragment, which is never sent to the server. The receiver pins this fingerprint, accepts only the matching certificate, and keeps validating it during subsequent folder and file downloads.
 4. The receiver fetches that HTML with `HttpClient` (system proxy disabled), parses the links, and downloads on demand — streaming straight to disk, so memory use is independent of file size.
 5. Both sides are plain desktop processes: no cloud service or account system. Closing the app stops all access.
+6. Folder sync is handled by the bundled `syncthing.exe`: the app launches the core as a separate process (random local port, random API key, config and index under `%LOCALAPPDATA%\LeiWang\syncthing`), then drives its local REST API to create folders, pair devices and list directory contents. The core stops when the app closes. File contents are transferred directly between the two machines over Syncthing's own TLS channel, not through this app's HTTPS server.
 
 ## Security
 
@@ -193,7 +222,9 @@ LeiWangCSharp/
 - HTTPS is mandatory, using an RSA 2048-bit self-signed certificate with TLS 1.2 / 1.3; plaintext HTTP fallback is unavailable
 - The receiver pins the sender's SHA-256 certificate fingerprint from the complete address, protecting against passive eavesdropping and active man-in-the-middle impersonation. Restarting the service creates a new certificate, so always copy the latest address
 - Exchange the complete address through a trusted channel and keep its credential private. Do not forward the port to the public internet; use trusted networks only
-- Click "停止服务" (stop service) when you are done
+- **Sync trust model**: Syncthing accepts connections only from paired device IDs, and a device ID acts as a key — send it only to computers you trust. Once paired, the other side has full add/edit/delete rights on the synced folder
+- **Deletion and recovery**: deletes on either side propagate, and the removed content goes into each side's own `.stversions` trash for 30 days before it is purged
+- Click "停止服务" (stop service) when you are done. When you no longer need syncing, simply close the app — the engine exits with it
 
 ---
 
@@ -243,6 +274,18 @@ HTTPS uses a self-signed certificate generated on the sender, so a browser canno
 **Antivirus flags it?**
 
 Self-contained unsigned executables are often flagged heuristically. You can build it yourself from source with the commands above, or point people at this repository so they can verify the origin.
+
+**The sync page says the engine is missing, or it never connects?**
+
+- Make sure `syncthing\syncthing.exe` exists next to the app (extract the whole package, do not copy only the exe)
+- Both machines must add each other's device ID; adding only one side means the other refuses the connection
+- Allow port `22000` (TCP + UDP) and discovery port `21027` (UDP); accept the Windows Firewall prompt on first launch
+- For a direct cable, confirm both ends are on the same subnet and that no VPN or third-party firewall blocks the traffic
+- After pairing, each side still needs the synced folder (pick the same directory, or accept the share) before files start moving
+
+**Syncing deleted a file — can I get it back?**
+
+Yes. Deletions go to a 30-day trash: open card 04 on the sync page, click "刷新" (refresh) to list restorable items, select one and click "恢复到原位置" (restore). If a file with the same name already exists in the original location, the restore is refused and you are asked to resolve the conflict first.
 
 **Cannot reach GitHub, or the installer download is slow?**
 

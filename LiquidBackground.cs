@@ -14,8 +14,6 @@ public sealed class LiquidBackground : FrameworkElement
     private const int InternalHeight = 112;
     private const int MinInternalWidth = 120;
     private const int MaxInternalWidth = 260;
-    // 最高约 165fps：60 / 90 / 120 / 144Hz 屏幕每帧都同步渲染，超高刷屏幕则均匀降到约 120fps。
-    private const double MinFrameInterval = 1.0 / 165.0;
 
     private const int LutSize = 2048;
     private const double LutScale = LutSize / (Math.PI * 2.0);
@@ -62,6 +60,7 @@ public sealed class LiquidBackground : FrameworkElement
     private bool _hasResources;
     private bool _dirty = true;
     private bool _renderingHooked;
+    private bool _suspended;
     private double _lastRenderSeconds;
     private double _time = 4.0;
 
@@ -193,11 +192,38 @@ public sealed class LiquidBackground : FrameworkElement
         InvalidateVisual();
     }
 
+    /// <summary>
+    /// 拖动 / 缩放窗口期间暂停背景逐帧渲染：让窗口能紧跟鼠标，不在拖拽时掉帧。
+    /// 只停画面刷新，传输服务、下载等后台任务不受影响。
+    /// </summary>
+    public void SuspendRendering()
+    {
+        if (_suspended)
+        {
+            return;
+        }
+        _suspended = true;
+        EnsureRendering();
+    }
+
+    /// <summary>拖动结束后恢复背景渲染，从暂停时的画面无缝继续。</summary>
+    public void ResumeRendering()
+    {
+        if (!_suspended)
+        {
+            return;
+        }
+        _suspended = false;
+        _lastRenderSeconds = 0;
+        EnsureRendering();
+    }
+
     private void EnsureRendering()
     {
         Window? window = _window ?? Window.GetWindow(this);
         bool minimized = window is not null && window.WindowState == WindowState.Minimized;
-        bool shouldRun = _loaded && _windowActive && !minimized && _resolved.AnimationsEnabled && IsVisible;
+        bool shouldRun = _loaded && _windowActive && !minimized && !_suspended
+            && _resolved.AnimationsEnabled && IsVisible;
         if (shouldRun)
         {
             if (!_renderingHooked)
@@ -216,10 +242,11 @@ public sealed class LiquidBackground : FrameworkElement
 
     private void OnRendering(object? sender, EventArgs e)
     {
-        if (!_loaded || !_windowActive || !_resolved.AnimationsEnabled || _bitmap is null)
+        if (!_loaded || !_windowActive || _suspended || !_resolved.AnimationsEnabled || _bitmap is null)
         {
             return;
         }
+        // 不限制帧率：每个合成帧都刷新，帧率完全跟随显示器刷新率（60/120/144/165Hz…）。
         double now = e is RenderingEventArgs rendering
             ? rendering.RenderingTime.TotalSeconds
             : Environment.TickCount64 / 1000.0;
@@ -229,10 +256,6 @@ public sealed class LiquidBackground : FrameworkElement
             return;
         }
         double dt = now - _lastRenderSeconds;
-        if (dt < MinFrameInterval)
-        {
-            return;
-        }
         _lastRenderSeconds = now;
         dt = Math.Clamp(dt, 0.0, 0.1);
         _time += dt * _resolved.Speed;

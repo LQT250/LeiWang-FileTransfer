@@ -23,6 +23,21 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
+      # 内置同步内核：发布包需要携带 Syncthing（体积约 36 MB），二进制不入库，由 CI 下载。
+      - name: Download bundled Syncthing
+        shell: pwsh
+        run: |
+          $version = "v2.2.0"
+          $url = "https://github.com/syncthing/syncthing/releases/download/$version/syncthing-windows-amd64-$version.zip"
+          $zip = Join-Path $env:RUNNER_TEMP "syncthing.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+          $extract = Join-Path $env:RUNNER_TEMP "syncthing-extract"
+          Expand-Archive -Path $zip -DestinationPath $extract -Force
+          $inner = Get-ChildItem $extract -Directory | Select-Object -First 1
+          New-Item -ItemType Directory -Force -Path "vendor/syncthing" | Out-Null
+          Copy-Item (Join-Path $inner.FullName "*") "vendor/syncthing" -Recurse -Force
+          Get-ChildItem "vendor/syncthing" | Select-Object Name, Length
+
       - name: Restore dependencies
         run: dotnet restore LeiWang.sln
 

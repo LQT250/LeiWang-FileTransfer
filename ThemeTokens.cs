@@ -282,15 +282,17 @@ public static class ThemeTokens
             Set(resources, "WindowBackgroundBrush", r.Bg2);
             Set(resources, "DotGreenBrush", Parse("#30D158"));
 
-            SetEffect(resources, "CardShadowEffect", black, 30, 10, 0.42);
-            SetEffect(resources, "PanelShadowEffect", black, 40, 8, 0.42);
-            SetEffect(resources, "PopupShadowEffect", black, 26, 8, 0.42);
-            SetEffect(resources, "PrimaryShadowEffect", r.Accent, 20, 6, 0.42);
-            SetEffect(resources, "AccentGlowEffect", r.Accent, 14, 0, 0.36);
-            SetEffect(resources, "SoftShadowEffect", black, 10, 3, 0.24);
-            SetEffect(resources, "PillShadowEffect", black, 8, 2, 0.26);
-            SetEffect(resources, "KnobShadowEffect", black, 4, 1, 0.26);
-            SetEffect(resources, "DotGlowEffect", Parse("#30D158"), 10, 0, 0.65);
+            // 阴影模糊半径直接决定每帧重绘开销（WPF 的 DropShadowEffect 由 CPU 光栅化），
+            // 大半径阴影会让背景动画每帧都极度耗时，因此统一收敛到较小半径。
+            SetEffect(resources, "CardShadowEffect", black, 14, 5, 0.5);
+            SetEffect(resources, "PanelShadowEffect", black, 16, 4, 0.5);
+            SetEffect(resources, "PopupShadowEffect", black, 14, 4, 0.46);
+            SetEffect(resources, "PrimaryShadowEffect", r.Accent, 12, 4, 0.45);
+            SetEffect(resources, "AccentGlowEffect", r.Accent, 10, 0, 0.32);
+            SetEffect(resources, "SoftShadowEffect", black, 8, 2, 0.24);
+            SetEffect(resources, "PillShadowEffect", black, 6, 1, 0.26);
+            SetEffect(resources, "KnobShadowEffect", black, 3, 1, 0.26);
+            SetEffect(resources, "DotGlowEffect", Parse("#30D158"), 8, 0, 0.6);
         }
         else
         {
@@ -400,15 +402,15 @@ public static class ThemeTokens
             Set(resources, "WindowBackgroundBrush", r.Bg1);
             Set(resources, "DotGreenBrush", Parse("#2CB84A"));
 
-            SetEffect(resources, "CardShadowEffect", Parse("#2B4C86"), 28, 8, 0.18);
-            SetEffect(resources, "PanelShadowEffect", Parse("#1B2E55"), 36, 6, 0.24);
-            SetEffect(resources, "PopupShadowEffect", Parse("#2B4C86"), 24, 6, 0.22);
-            SetEffect(resources, "PrimaryShadowEffect", r.Accent, 18, 5, 0.34);
-            SetEffect(resources, "AccentGlowEffect", r.Accent, 12, 0, 0.28);
-            SetEffect(resources, "SoftShadowEffect", Parse("#2B4C86"), 9, 2, 0.14);
-            SetEffect(resources, "PillShadowEffect", Parse("#2B4C86"), 7, 2, 0.16);
-            SetEffect(resources, "KnobShadowEffect", Parse("#2B4C86"), 4, 1, 0.22);
-            SetEffect(resources, "DotGlowEffect", Parse("#30D158"), 8, 0, 0.45);
+            SetEffect(resources, "CardShadowEffect", Parse("#2B4C86"), 13, 4, 0.2);
+            SetEffect(resources, "PanelShadowEffect", Parse("#1B2E55"), 15, 3, 0.26);
+            SetEffect(resources, "PopupShadowEffect", Parse("#2B4C86"), 13, 3, 0.24);
+            SetEffect(resources, "PrimaryShadowEffect", r.Accent, 11, 3, 0.34);
+            SetEffect(resources, "AccentGlowEffect", r.Accent, 9, 0, 0.26);
+            SetEffect(resources, "SoftShadowEffect", Parse("#2B4C86"), 7, 2, 0.14);
+            SetEffect(resources, "PillShadowEffect", Parse("#2B4C86"), 6, 1, 0.16);
+            SetEffect(resources, "KnobShadowEffect", Parse("#2B4C86"), 3, 1, 0.22);
+            SetEffect(resources, "DotGlowEffect", Parse("#30D158"), 7, 0, 0.42);
         }
 
     }
