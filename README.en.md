@@ -283,6 +283,14 @@ Self-contained unsigned executables are often flagged heuristically. You can bui
 - For a direct cable, confirm both ends are on the same subnet and that no VPN or third-party firewall blocks the traffic
 - After pairing, each side still needs the synced folder (pick the same directory, or accept the share) before files start moving
 
+**It says "connected" but the other computer shows no files?**
+
+Pairing only makes the two machines aware of each other — both sides must also pick a sync folder before any file moves:
+
+- After choosing a folder on A, open card 03 on B and pick a local directory there too (the paths may differ); only then does syncing start
+- From 3.1.1 the status text distinguishes "the other side is offline" from "the other side has not chosen a sync folder yet"
+- If you paired the device before choosing the folder, simply restart the app after upgrading (or click "开始同步此文件夹" again) and it repairs itself — no need to pair again
+
 **Syncing deleted a file — can I get it back?**
 
 Yes. Deletions go to a 30-day trash: open card 04 on the sync page, click "刷新" (refresh) to list restorable items, select one and click "恢复到原位置" (restore). If a file with the same name already exists in the original location, the restore is refused and you are asked to resolve the conflict first.

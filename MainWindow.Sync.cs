@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace LeiWang;
@@ -25,6 +26,8 @@ public sealed class SyncEntry
 public partial class MainWindow
 {
     private readonly ObservableCollection<SyncEntry> _syncEntries = [];
+    /// <summary>同步页可见时定时刷新状态，避免界面上的「已连接 / 已同步」停留在旧结果。</summary>
+    private readonly DispatcherTimer _syncStatusTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private SyncthingService? _syncthing;
     private string _syncPrefix = string.Empty;
     private string? _syncFolder;
@@ -126,6 +129,7 @@ public partial class MainWindow
         SyncPage.Visibility = Visibility.Collapsed;
         HomeButton.Visibility = Visibility.Collapsed;
         HeaderSubtitle.Text = "局域网 / 网线 / 雷电线直连";
+        _syncStatusTimer.Stop();
     }
 
     private void ShowTransfer()
@@ -135,6 +139,7 @@ public partial class MainWindow
         MainTabs.Visibility = Visibility.Visible;
         HomeButton.Visibility = Visibility.Visible;
         HeaderSubtitle.Text = "文件传输";
+        _syncStatusTimer.Stop();
     }
 
     private void ShowSync()
@@ -144,9 +149,21 @@ public partial class MainWindow
         SyncPage.Visibility = Visibility.Visible;
         HomeButton.Visibility = Visibility.Visible;
         HeaderSubtitle.Text = "文件夹同步 · 预览";
+        _syncStatusTimer.Tick -= SyncStatusTimer_Tick;
+        _syncStatusTimer.Tick += SyncStatusTimer_Tick;
+        _syncStatusTimer.Start();
         _ = EnsureSyncEngineAsync();
         _ = RefreshSyncBrowseAsync();
         _ = RefreshTrashAsync();
+    }
+
+    private void SyncStatusTimer_Tick(object? sender, EventArgs e)
+    {
+        if (SyncPage.Visibility != Visibility.Visible || _syncStarting)
+        {
+            return;
+        }
+        _ = RefreshSyncStatusAsync();
     }
 
     // ------------------------------------------------------------------
@@ -255,15 +272,41 @@ public partial class MainWindow
             long needBytes = status.TryGetProperty("needBytes", out JsonElement need) ? need.GetInt64() : 0;
             long localBytes = status.TryGetProperty("localBytes", out JsonElement local) ? local.GetInt64() : 0;
             int needItems = status.TryGetProperty("needTotalItems", out JsonElement items) ? items.GetInt32() : 0;
-            SyncFolderStatusText.Text = needItems > 0
-                ? $"同步中：还有 {needItems} 项待传输（{NetworkService.HumanSize(needBytes)}）"
-                : $"已同步完成，本机共 {NetworkService.HumanSize(localBytes)}";
 
             List<(string Id, string Name, bool Paused)> devices = await _syncthing.GetDevicesAsync();
-            int others = devices.Count(d => d.Id != _syncthing.MyDeviceId);
-            SyncDeviceStatusText.Text = others == 0
-                ? "尚未连接其他电脑"
-                : $"已连接 {others} 台电脑" + (needItems > 0 ? "，正在后台传输…" : "，内容已保持一致");
+            var peers = devices
+                .Where(d => d.Id != _syncthing.MyDeviceId)
+                .Select(d => d.Id)
+                .ToList();
+
+            if (peers.Count == 0)
+            {
+                SyncDeviceStatusText.Text = "还没有添加另一台电脑：把卡片 01 的设备 ID 发给对方，两端互相添加";
+                SyncFolderStatusText.Text = $"本机已扫描 {NetworkService.HumanSize(localBytes)}，等待对方连接";
+                return;
+            }
+
+            int online = await _syncthing.GetOnlineDeviceCountAsync();
+            if (online == 0)
+            {
+                SyncDeviceStatusText.Text = $"已配对 {peers.Count} 台电脑，但对方不在线：确认两台电脑在同一网络、防火墙已放行 22000";
+                SyncFolderStatusText.Text = $"本机已扫描 {NetworkService.HumanSize(localBytes)}，等待对方上线";
+                return;
+            }
+
+            // 设备连上还不够：对方也必须建立同一个共享文件夹，否则永远不会传文件。
+            string? remoteState = await _syncthing.GetRemoteFolderStateAsync(peers[0]);
+            bool remoteHasFolder = !string.Equals(remoteState, "unknown", StringComparison.OrdinalIgnoreCase);
+
+            SyncDeviceStatusText.Text = remoteHasFolder
+                ? $"已连接 {online} 台电脑" + (needItems > 0 ? "，正在后台传输…" : "，内容已保持一致")
+                : $"已连接 {online} 台电脑，但对方还没有选择同步文件夹（两端都要选一次）";
+
+            SyncFolderStatusText.Text = !remoteHasFolder
+                ? $"本机共 {NetworkService.HumanSize(localBytes)}，等待对方选择同一个文件夹"
+                : needItems > 0
+                    ? $"同步中：还有 {needItems} 项待传输（{NetworkService.HumanSize(needBytes)}）"
+                    : $"已同步完成，本机共 {NetworkService.HumanSize(localBytes)}";
         }
         catch (Exception)
         {

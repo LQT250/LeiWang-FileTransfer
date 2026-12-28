@@ -268,6 +268,20 @@ public sealed class SyncthingService : IDisposable
         Directory.CreateDirectory(localPath);
         Directory.CreateDirectory(Path.Combine(localPath, ".stfolder"));
 
+        // 共享设备列表必须包含本机与所有已配对设备，否则「先配对、后选文件夹」时对方收不到任何内容。
+        var deviceIds = new List<string>();
+        if (!string.IsNullOrEmpty(MyDeviceId))
+        {
+            deviceIds.Add(MyDeviceId);
+        }
+        foreach ((string id, string name, bool paused) in await GetDevicesAsync())
+        {
+            if (!string.IsNullOrEmpty(id) && !deviceIds.Contains(id))
+            {
+                deviceIds.Add(id);
+            }
+        }
+
         JsonElement folders = await GetAsync("/rest/config/folders");
         bool exists = folders.ValueKind == JsonValueKind.Array
             && folders.EnumerateArray().Any(f => f.TryGetProperty("id", out JsonElement id)
@@ -281,7 +295,7 @@ public sealed class SyncthingService : IDisposable
                 label,
                 path = localPath,
                 type = "sendreceive",
-                devices = new[] { new { deviceID = MyDeviceId } },
+                devices = deviceIds.Select(id => new { deviceID = id }).ToArray(),
                 versioning = new
                 {
                     type = "trashcan",
@@ -302,6 +316,9 @@ public sealed class SyncthingService : IDisposable
                 document.RootElement.GetRawText())!;
             map["path"] = localPath;
             map["label"] = label;
+            map["devices"] = deviceIds
+                .Select(id => (object)new Dictionary<string, object?> { ["deviceID"] = id })
+                .ToList();
             await SendAsync(HttpMethod.Put, $"/rest/config/folders/{DefaultFolderId}",
                 JsonSerializer.Serialize(map));
         }
@@ -387,6 +404,50 @@ public sealed class SyncthingService : IDisposable
     public async Task<JsonElement> GetConnectionsAsync()
     {
         return await GetAsync("/rest/system/connections");
+    }
+
+    /// <summary>当前真正在线的其他设备数量（已配对但离线的不计入）。</summary>
+    public async Task<int> GetOnlineDeviceCountAsync()
+    {
+        JsonElement connections = await GetAsync("/rest/system/connections");
+        if (!connections.TryGetProperty("connections", out JsonElement map)
+            || map.ValueKind != JsonValueKind.Object)
+        {
+            return 0;
+        }
+        int count = 0;
+        foreach (JsonProperty entry in map.EnumerateObject())
+        {
+            if (entry.Name == MyDeviceId)
+            {
+                continue;
+            }
+            if (entry.Value.TryGetProperty("connected", out JsonElement connected) && connected.GetBoolean())
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /// <summary>
+    /// 查询某个已配对设备对本文件夹的同步状态；对方还没有这个文件夹时 remoteState 为 unknown。
+    /// 查询失败返回 null。
+    /// </summary>
+    public async Task<string?> GetRemoteFolderStateAsync(string deviceId)
+    {
+        try
+        {
+            JsonElement completion = await GetAsync(
+                $"/rest/db/completion?folder={DefaultFolderId}&device={Uri.EscapeDataString(deviceId)}");
+            return completion.TryGetProperty("remoteState", out JsonElement state)
+                ? state.GetString()
+                : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     public Task RescanAsync()
