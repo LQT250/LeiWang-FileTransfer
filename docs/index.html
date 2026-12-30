@@ -94,6 +94,8 @@
   .btn.ghost { background: var(--glass-strong); color: var(--text); border: 1px solid var(--border); }
   .btn:hover { transform: translateY(-2px); }
   .meta-note { margin-top: 16px; font-size: 13px; color: var(--muted); }
+  .meta-note a { color: var(--mint-deep); text-decoration: none; border-bottom: 1px dashed rgba(15, 118, 110, 0.45); }
+  .meta-note a:hover { border-bottom-style: solid; }
 
   .stats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 34px 0 10px; }
   .stat {
@@ -176,10 +178,13 @@
         数据只在两台电脑之间直连，不经过任何服务器；两台电脑都有雷电口时换成雷电线，速度还能再快近十倍。
       </p>
       <div class="cta">
-        <a class="btn primary" href="https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases">立即下载（国内 Gitee）</a>
-        <a class="btn ghost" href="https://github.com/LQT250/LeiWang-FileTransfer/releases">GitHub 下载</a>
+        <a class="btn primary" href="https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases/download/v3.1.2/LeiWang-Offline-Setup.exe">下载离线安装包（国内直链）</a>
+        <a class="btn ghost" href="https://github.com/LQT250/LeiWang-FileTransfer/releases/latest/download/LeiWang-Offline-Setup.exe">GitHub 直链下载</a>
       </div>
-      <p class="meta-note">离线安装包约 85 MB，下载一次后断网也能安装，无需 Python、无需额外运行库</p>
+      <p class="meta-note">
+        点上面任意一个按钮，直接开始下载 <strong>Windows 64 位离线安装包</strong>（约 85 MB，v3.1.2），双击安装即可，断网也能装完。
+        <a href="https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases">查看全部版本与其它格式</a>
+      </p>
       <div class="stats">
         <div class="stat"><b>直连</b><span>不经过服务器</span></div>
         <div class="stat"><b>HTTPS</b><span>128 位凭证 + 证书指纹</span></div>
