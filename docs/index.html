@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>雷网文件传输 - 局域网电脑互传 / 网线直连 / 雷电线传文件</title>
-<meta name="description" content="雷网文件传输是一款免费的 Windows 局域网文件传输工具：两台电脑在同一路由器、同一 Wi-Fi、网线直连或雷电线直连都能互传文件，免注册免登录、数据不经服务器，还支持文件夹双向同步与图片文本预览。">
-<meta name="keywords" content="局域网传文件,两台电脑传文件,电脑互传,网线直连传文件,雷电线传文件,局域网文件传输工具,Windows传文件,不用U盘传文件,文件夹同步,免安装传文件">
+<title>雷网文件传输 - 换新电脑传文件 / 局域网大文件互传 / 网线雷电线直连</title>
+<meta name="description" content="雷网文件传输是一款免费的 Windows 大文件传输工具：换新电脑要搬几十 GB 资料、或两台电脑互传文件，同一路由器、同一 Wi-Fi、网线直连或雷电线直连都能整文件夹批量传。免安装免注册、数据不经服务器，支持断点续传、整目录批量下载与文件夹双向同步。">
+<meta name="keywords" content="换电脑传文件,电脑搬家传资料,大文件传输,批量传文件,局域网传文件,两台电脑传文件,电脑互传,网线直连传文件,雷电线传文件,局域网文件传输工具,Windows传文件,不用U盘传文件,文件夹同步,免安装传文件">
 <meta name="author" content="TQL025">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://lqt250.github.io/LeiWang-FileTransfer/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="雷网文件传输 - 局域网电脑互传 / 网线直连 / 雷电线传文件">
-<meta property="og:description" content="免费的 Windows 局域网文件传输工具，两台电脑直连互传，免注册免登录，支持文件夹双向同步与图片文本预览。">
+<meta property="og:title" content="雷网文件传输 - 换新电脑传文件 / 局域网大文件互传 / 网线雷电线直连">
+<meta property="og:description" content="免费的 Windows 大文件传输工具：换新电脑搬几十 GB 资料、两台电脑直连互传，免安装免注册，支持断点续传、整目录批量下载与文件夹双向同步。">
 <meta property="og:url" content="https://lqt250.github.io/LeiWang-FileTransfer/">
 <meta property="og:site_name" content="雷网文件传输">
 <style>
@@ -161,6 +161,7 @@
     <nav>
       <a href="#features">功能</a>
       <a href="#howto">怎么用</a>
+      <a href="#migrate">换电脑搬资料</a>
       <a href="#sync">文件夹同步</a>
       <a href="#faq">常见问题</a>
       <a href="https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases">下载</a>
@@ -172,9 +173,10 @@
   <section class="hero">
     <div class="wrap">
       <span class="badge">v3.1.2 · Windows 10 / 11 · 免费 · AGPL-3.0 开源</span>
-      <h1>两台电脑互传文件，<br><span>一根网线就够，不用 U 盘、不用登录</span></h1>
+      <h1>换新电脑、两台电脑互传，<br><span>一根网线就够，几十 GB 整文件夹搬过去</span></h1>
       <p class="lede">
-        雷网文件传输把「共享」和「接收」做成两个页签：一边选文件夹点开始，另一边粘贴地址点下载。
+        换电脑时把旧电脑的整个资料盘选进来，新电脑一键批量下载，断点续传，几百 GB 也不用守着。
+        平时两台电脑传文件同样两个页签：一边选文件夹点开始，另一边粘贴地址点下载。
         数据只在两台电脑之间直连，不经过任何服务器；两台电脑都有雷电口时换成雷电线，速度还能再快近十倍。
       </p>
       <div class="cta">
@@ -233,6 +235,28 @@
     </div>
   </section>
 
+  <section id="migrate">
+    <div class="wrap">
+      <h2>换新电脑，资料怎么整盘搬过去</h2>
+      <p class="sub">不用 U 盘来回拷、不用网盘中转：一根网线或同一个路由器，几十上百 GB 也能一次搬完。</p>
+      <ol class="steps">
+        <li><strong>两台电脑各装一次，用网线或同一 Wi-Fi 连起来</strong><span>新机旧机都装上雷网文件传输。有网线或雷电线直连最好，速度比 Wi-Fi 稳定得多，几十 GB 也就十几分钟。</span></li>
+        <li><strong>旧电脑：选要搬的文件夹，点「开始传输服务」</strong><span>把桌面、文档、图片、D 盘资料整个选进来（也可以只选某几个大文件夹），点启动后会给出带凭证的地址，把地址和凭证发给新电脑。</span></li>
+        <li><strong>新电脑：粘贴地址，整目录下载</strong><span>在「接收端」粘贴地址连接，进目录后全选或整目录下载。支持断点续传，中途断网、关机，重连后接着传。</span></li>
+      </ol>
+      <div class="grid g2" style="margin-top:18px">
+        <div class="card">
+          <h3>大批量文件要注意的地方</h3>
+          <p>先看新电脑剩余空间够不够。文件数量特别多（几十万个小文件）时，按文件夹分批下载更稳；单批几百 GB 也没问题，内存占用与文件大小无关，只受磁盘空间限制。系统目录（C:\Windows、Program Files）不建议整盘搬，新机重装系统更省事。</p>
+        </div>
+        <div class="card">
+          <h3>搬完之后还想两台保持一致</h3>
+          <p>如果之后还想让某个文件夹在两台电脑上自动一致（工作资料、照片库），用「文件夹同步」页签：两端互相添加设备 ID、各选一次文件夹即可，增删改自动同步，删除进回收站保留 30 天。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section id="howto">
     <div class="wrap">
       <h2>三步开始传文件</h2>
@@ -277,6 +301,8 @@
       <details><summary>Windows 提示「未知发布者」怎么办？</summary><p>安装包尚未做代码签名。点提示窗口里的「更多信息」→「仍要运行」即可；程序完全开源，可以自行编译核对。</p></details>
       <details><summary>对方没装这个软件能收到文件吗？</summary><p>能。接收端可以直接用浏览器打开带凭证的地址，浏览目录并下载文件，手机和平板也可以。</p></details>
       <details><summary>同步显示已连接，但另一台看不到文件？</summary><p>设备配对只代表两台电脑互相认识，还要两端各选一次同步文件夹才会传文件。v3.1.1 起状态文本会直接提示是哪一种情况。</p></details>
+      <details><summary>换电脑要搬几百 GB 资料，用这个合适吗？</summary><p>合适。旧电脑把要搬的文件夹直接共享，新电脑递归下载、边下边写盘，内存占用与文件大小无关，只受磁盘空间限制；中断可续传，边下边写盘，几百 GB 也不需要额外的内存。</p></details>
+      <details><summary>旧电脑需要先重装或清空吗？</summary><p>不用。旧电脑保持原样即可：装好本工具、选好要搬的文件夹、点启动，等新电脑全部下载完再处理旧机器。</p></details>
       <details><summary>传大文件会占很多内存吗？</summary><p>不会。接收端边下边写盘，内存占用与文件大小无关，只有磁盘空间是限制。</p></details>
     </div>
   </section>
@@ -301,7 +327,7 @@
   "alternateName": "LeiWang FileTransfer",
   "operatingSystem": "Windows 10, Windows 11",
   "applicationCategory": "UtilitiesApplication",
-  "description": "免费的 Windows 局域网文件传输工具，支持同一路由器、同一 Wi-Fi、网线直连与雷电线直连互传文件，并内置文件夹双向同步与图片文本预览。",
+  "description": "免费的 Windows 大文件传输工具：换新电脑搬几十 GB 资料、两台电脑互传文件，支持同一路由器、同一 Wi-Fi、网线直连与雷电线直连，可整文件夹批量传，并内置断点续传与文件夹双向同步。",
   "softwareVersion": "3.1.2",
   "inLanguage": "zh-CN",
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
