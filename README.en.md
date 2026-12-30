@@ -10,6 +10,8 @@ The app opens on a home page with two entries: **File Transfer** (one-off transf
 
 Windows 10 / 11 (x64) · .NET 8 · WPF · AGPL-3.0 open source · no Python, no runtime to install
 
+**Website**: [lqt250.github.io/LeiWang-FileTransfer](https://lqt250.github.io/LeiWang-FileTransfer/) ｜ **Direct download**: [offline setup](https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases/download/v3.1.2/LeiWang-Offline-Setup.exe) ｜ **Repos**: [Gitee](https://gitee.com/short-haul-flight/LeiWang-FileTransfer) · [GitHub](https://github.com/LQT250/LeiWang-FileTransfer)
+
 > The user interface is currently in Chinese only. This README explains every step, so you can still use the app without reading Chinese.
 
 ---

@@ -10,6 +10,8 @@ U 盘慢、网盘限速、Windows 共享要配权限和账号——这个工具�
 
 Windows 10 / 11 · .NET 8 · WPF · AGPL-3.0 开源许可 · 无需 Python、无需安装运行库
 
+**官网**：[lqt250.github.io/LeiWang-FileTransfer](https://lqt250.github.io/LeiWang-FileTransfer/) ｜ **直接下载**：[离线安装包](https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases/download/v3.1.2/LeiWang-Offline-Setup.exe) ｜ **仓库**：[Gitee](https://gitee.com/short-haul-flight/LeiWang-FileTransfer) · [GitHub](https://github.com/LQT250/LeiWang-FileTransfer)
+
 ---
 
 ## 为什么做这个
