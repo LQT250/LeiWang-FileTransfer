@@ -8,7 +8,7 @@ USB drives are slow, cloud drives throttle you, and Windows file sharing needs a
 
 The app opens on a home page with two entries: **File Transfer** (one-off transfers) and **Folder Sync · Preview** (automatic two-way sync plus an in-app file browser and previewer).
 
-Windows 10 / 11 (x64) · .NET 8 · WPF · MIT + Commons Clause (free to use, not for sale) · no Python, no runtime to install
+Windows 10 / 11 (x64) · .NET 8 · WPF · AGPL-3.0 open source · no Python, no runtime to install
 
 > The user interface is currently in Chinese only. This README explains every step, so you can still use the app without reading Chinese.
 
@@ -321,10 +321,14 @@ Known limitations worth improving: no resume support, single-threaded downloads,
 
 ## License
 
-[MIT](LICENSE) + **Commons Clause** (no-sale condition). In short:
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0) — an OSI-approved open source licence. In short:
 
-- **Allowed**: personal use, internal use inside a company or organisation, modifying the source, building it yourself, sharing it with colleagues or friends, teaching and demos
-- **Not allowed**: selling the Software itself (or a renamed copy of it), or charging money — licence fees, membership fees, service fees — with the Software itself as the selling point
-- Releases up to and including v3.1.2 were published under plain MIT; copies already obtained stay under that grant and cannot be revoked retroactively. The new terms apply from the update of this licence file onward
+- **You may**: use it personally, use it internally inside a company or organisation, modify the source, build it yourself, redistribute it (including for a fee, provided the complete source is offered and the copy stays under AGPL-3.0)
+- **You must**: publish the source of any modified version you distribute — including when bundling it into your own product or offering it as a network service — and keep the same AGPL-3.0 grant
+- **You may not**: ship it, or a modified version, as closed source, embed it in a closed-source commercial product, or run it as a closed-source hosted service
+
+In other words, making money with it is not forbidden, but building a closed-source product on top of it is: every derivative must remain open.
+
+Copyright (c) 2026 TQL025. Releases up to and including v3.1.2 were published under MIT; copies already obtained stay under that grant and cannot be revoked retroactively. AGPL-3.0 applies from the update of this licence file onward.
 
 The bundled Syncthing sync engine is licensed under the Mozilla Public License 2.0 (see `syncthing\LICENSE.txt` in the install directory) and is not affected by this licence.
