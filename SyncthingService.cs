@@ -179,30 +179,56 @@ public sealed class SyncthingService : IDisposable
     /// </summary>
     private static string ChooseHomeDirectory()
     {
-        // 允许通过环境变量指定配置目录（便于便携使用与自动化测试）。
+        // 允许通过环境变量指定配置目录（便于便携使用与自动化测试），但必须确实可写。
         string? overridePath = Environment.GetEnvironmentVariable("LEIWANG_SYNCTHING_HOME");
-        if (!string.IsNullOrWhiteSpace(overridePath))
+        if (!string.IsNullOrWhiteSpace(overridePath) && TryPrepareDirectory(overridePath, out _))
         {
-            Directory.CreateDirectory(overridePath);
             return overridePath;
         }
 
-        string primary = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LeiWang", "syncthing");
+        // 设备 ID 存在配置目录里，必须稳定可写：逐个尝试，任一可用即可。
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        List<string> candidates =
+        [
+            Path.Combine(localAppData, "LeiWang", "syncthing"),
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "LeiWang", "syncthing"),
+            Path.Combine(localAppData, "LeiWang", "syncthing-2"),
+            Path.Combine(Path.GetTempPath(), "LeiWangSyncHome"),
+            // 便携兜底：程序目录旁边，避免系统策略把 AppData 整个拦掉。
+            Path.Combine(AppContext.BaseDirectory, "syncthing-home")
+        ];
+
+        string? firstError = null;
+        foreach (string candidate in candidates)
+        {
+            if (TryPrepareDirectory(candidate, out string? error))
+            {
+                return candidate;
+            }
+            firstError ??= $"{candidate}（{error}）";
+        }
+
+        throw new IOException("同步配置目录都不可写，首个错误：" + firstError);
+    }
+
+    /// <summary>建目录并写入探针文件，确认真的可写；失败不抛出。</summary>
+    private static bool TryPrepareDirectory(string path, out string? error)
+    {
+        error = null;
         try
         {
-            Directory.CreateDirectory(primary);
-            string probe = Path.Combine(primary, ".write-probe");
+            Directory.CreateDirectory(path);
+            string probe = Path.Combine(path, ".write-probe");
             File.WriteAllText(probe, "1");
             File.Delete(probe);
-            return primary;
+            return true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            string fallback = Path.Combine(Path.GetTempPath(), "LeiWangSyncHome");
-            Directory.CreateDirectory(fallback);
-            return fallback;
+            error = ex.Message;
+            return false;
         }
     }
 

@@ -6,10 +6,12 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using Microsoft.Win32;
 
 namespace LeiWang;
@@ -18,9 +20,15 @@ public partial class MainWindow : Window
 {
     private readonly ReceiverService _receiver = new();
     private readonly ObservableCollection<RemoteItem> _remoteItems = new();
+    private readonly ObservableCollection<SharedFileItem> _sharedItems = [];
+    private readonly ObservableCollection<OutgoingRow> _outgoingRows = [];
+    private readonly Dictionary<string, OutgoingRow> _outgoingIndex = [];
+    private readonly Dictionary<string, (long Sent, long Tick)> _outgoingMarks = [];
     private readonly IProgress<string> _sendLogProgress;
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private readonly List<RadioButton> _paletteSwatches = [];
+    private readonly LanDiscovery _discovery;
+    private readonly TransferQueue _receiveQueue;
 
     private ShareServer? _server;
     private string? _sharedDirectory;
@@ -28,12 +36,13 @@ public partial class MainWindow : Window
     private string _currentShareUrl = string.Empty;
     private string? _currentRemoteUrl;
     private string? _remoteRootUrl;
-    private CancellationTokenSource? _downloadCancellation;
-    private bool _isDownloading;
     private bool _isScanning;
     private bool _isClosing;
     private bool _appearanceSyncing = true;
     private bool _appearancePanelOpen;
+    private bool _sendSidebarOpen = true;
+    private bool _receiveSidebarOpen = true;
+    private bool _allowAutoPair = true;
 
     public MainWindow()
     {
@@ -42,12 +51,29 @@ public partial class MainWindow : Window
         InitializeComponent();
         _sendLogProgress = new Progress<string>(LogSend);
         FilesDataGrid.ItemsSource = _remoteItems;
+        SharedFilesGrid.ItemsSource = _sharedItems;
+        SendQueueList.ItemsSource = _outgoingRows;
 
+        _receiveQueue = new TransferQueue(_receiver, new Progress<string>(LogReceive));
+        _receiveQueue.Changed += UpdateQueueUi;
+        ReceiveQueueList.ItemsSource = _receiveQueue.Items;
+
+        _discovery = new LanDiscovery();
+        _discovery.DevicesChanged += UpdateDiscoveredDevices;
+        _discovery.StartListening();
+        UpdateDiscoveredDevices();
+
+        (string? shareFolder, string? saveFolder) = TransferPreferences.Load();
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        SaveDirTextBox.Text = Path.Combine(
+        string defaultSaveDirectory = Path.Combine(
             string.IsNullOrWhiteSpace(desktop) ? AppContext.BaseDirectory : desktop,
             "接收文件"
         );
+        SaveDirTextBox.Text = string.IsNullOrWhiteSpace(saveFolder) ? defaultSaveDirectory : saveFolder;
+        if (!string.IsNullOrWhiteSpace(shareFolder) && Directory.Exists(shareFolder))
+        {
+            FolderTextBox.Text = shareFolder;
+        }
 
         RefreshAdapters(SendIpComboBox, "192.168.10.1");
         RefreshAdapters(ReceiveIpComboBox, "192.168.10.2");
@@ -56,6 +82,22 @@ public partial class MainWindow : Window
 
         BuildPaletteSwatches();
         SyncAppearanceUi();
+
+        if (Directory.Exists(FolderTextBox.Text.Trim().Trim('"')))
+        {
+            UpdateSharedFiles(refreshLog: false);
+        }
+        UpdateQueueUi();
+        UpdateSendQueueUi();
+        ApplyInitialWindowSize();
+    }
+
+    /// <summary>按屏幕可用区域决定初始窗口大小，保证默认打开时内容完整可见。</summary>
+    private void ApplyInitialWindowSize()
+    {
+        Rect workArea = SystemParameters.WorkArea;
+        Width = Math.Max(MinWidth, Math.Min(Width, workArea.Width - 60));
+        Height = Math.Max(MinHeight, Math.Min(Height, workArea.Height - 40));
     }
 
     private static string? SelectFolder(Window owner, string title, string? currentDirectory = null)
@@ -132,6 +174,8 @@ public partial class MainWindow : Window
         }
 
         FolderTextBox.Text = folder;
+        UpdateSharedFiles(refreshLog: false);
+        TransferPreferences.Save(folder, SaveDirTextBox.Text.Trim());
         ReportFolderStats(folder);
         if (AutoStartCheckBox.IsChecked == true)
         {
@@ -147,7 +191,10 @@ public partial class MainWindow : Window
         }
 
         e.Handled = true;
-        ReportFolderStats(FolderTextBox.Text.Trim().Trim('"'));
+        string folder = FolderTextBox.Text.Trim().Trim('"');
+        UpdateSharedFiles(refreshLog: false);
+        TransferPreferences.Save(folder, SaveDirTextBox.Text.Trim());
+        ReportFolderStats(folder);
         await StartServerAsync();
     }
 
@@ -239,12 +286,40 @@ public partial class MainWindow : Window
                 }
             }
 
-            var server = new ShareServer(servingDirectory, _sendLogProgress);
-            int actualPort = server.Start(requestedPort);
+            ShareServer? server = null;
+            int actualPort = 0;
+            Exception? lastError = null;
+            foreach (int port in new[] { requestedPort, 8080, 8008, 9443, 18080 }.Distinct())
+            {
+                var candidate = new ShareServer(servingDirectory, _sendLogProgress);
+                candidate.OutgoingProgress += OnOutgoingProgress;
+                try
+                {
+                    actualPort = candidate.Start(port);
+                    server = candidate;
+                    if (port != requestedPort)
+                    {
+                        LogSend($"[端口调整] {requestedPort} 不可用，已改用 {actualPort}");
+                    }
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                    candidate.Stop();
+                    LogSend($"[端口尝试] {port} 失败：{ex.Message}");
+                }
+            }
+
+            if (server is null)
+            {
+                throw new IOException(lastError?.Message ?? "没有可用端口", lastError);
+            }
             _server = server;
             _sharedDirectory = servingDirectory;
             SendPortTextBox.Text = actualPort.ToString();
             UpdateShareUrl();
+            StartAdvertising();
 
             StopButton.IsEnabled = true;
             SendStatusTextBlock.Text = $"运行中  |  端口 {actualPort}  |  等待对方访问";
@@ -256,8 +331,8 @@ public partial class MainWindow : Window
             _server = null;
             CleanupTempDirectory();
             SendStatusTextBlock.Text = "启动失败";
-            TokenTextBlock.Text = "—";
-            FingerprintTextBox.Text = "—";
+            TokenTextBlock.Text = "启动失败，见右侧日志";
+            FingerprintTextBox.Text = "启动失败，见右侧日志";
             LogSend($"[启动失败] {ex.Message}");
             MessageBox.Show(this, $"无法启动服务：\n{ex.Message}", "启动失败",
                 MessageBoxButton.OK, MessageBoxImage.Error);
@@ -300,11 +375,21 @@ public partial class MainWindow : Window
         bool wasRunning = _server is not null;
         _server?.Stop();
         _server = null;
+        _discovery.StopAdvertising();
+        foreach (OutgoingRow row in _outgoingRows)
+        {
+            if (!row.IsDone)
+            {
+                row.Finish();
+            }
+        }
+        _outgoingMarks.Clear();
+        UpdateSendQueueUi();
         CleanupTempDirectory();
         _currentShareUrl = string.Empty;
         UrlTextBlock.Text = wasRunning ? "已停止" : "尚未启动";
-        TokenTextBlock.Text = "—";
-        FingerprintTextBox.Text = "—";
+        TokenTextBlock.Text = "启动服务后生成";
+        FingerprintTextBox.Text = "启动服务后生成";
         StartButton.IsEnabled = true;
         StopButton.IsEnabled = false;
         if (wasRunning)
@@ -579,10 +664,6 @@ public partial class MainWindow : Window
 
     private async void Connect_Click(object sender, RoutedEventArgs e)
     {
-        if (_isDownloading)
-        {
-            return;
-        }
         string? baseUrl = GetBaseUrl();
         if (baseUrl is not null && await LoadDirectoryAsync(baseUrl))
         {
@@ -631,7 +712,7 @@ public partial class MainWindow : Window
 
     private async void ScanPorts_Click(object sender, RoutedEventArgs e)
     {
-        if (_isScanning || _isDownloading)
+        if (_isScanning)
         {
             return;
         }
@@ -694,7 +775,7 @@ public partial class MainWindow : Window
             if (!_isClosing)
             {
                 ScanButton.IsEnabled = true;
-                ConnectButton.IsEnabled = !_isDownloading;
+                ConnectButton.IsEnabled = true;
             }
         }
     }
@@ -804,11 +885,11 @@ public partial class MainWindow : Window
         }
         else
         {
-            await DownloadItemsAsync([item]);
+            DownloadItems([item]);
         }
     }
 
-    private async void DownloadSelected_Click(object sender, RoutedEventArgs e)
+    private void DownloadSelected_Click(object sender, RoutedEventArgs e)
     {
         var items = FilesDataGrid.SelectedItems.Cast<RemoteItem>().ToList();
         if (items.Count == 0)
@@ -817,10 +898,10 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        await DownloadItemsAsync(items);
+        DownloadItems(items);
     }
 
-    private async void DownloadAll_Click(object sender, RoutedEventArgs e)
+    private void DownloadAll_Click(object sender, RoutedEventArgs e)
     {
         if (_remoteItems.Count == 0)
         {
@@ -828,101 +909,401 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        await DownloadItemsAsync(_remoteItems.ToList());
+        DownloadItems(_remoteItems.ToList());
     }
 
-    private async Task DownloadItemsAsync(IReadOnlyCollection<RemoteItem> items)
+    /// <summary>把选中的文件与文件夹加入传输队列，队列在后台依次下载、校验，并支持暂停与取消。</summary>
+    private void DownloadItems(IReadOnlyCollection<RemoteItem> items)
     {
-        if (_isDownloading)
-        {
-            MessageBox.Show(this, "当前正在下载，请稍候或先取消。", "提示",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
         string? saveDirectory = GetSaveDirectory();
         if (saveDirectory is null)
         {
             return;
         }
 
-        _isDownloading = true;
-        _downloadCancellation = new CancellationTokenSource();
-        ConnectButton.IsEnabled = false;
-        ScanButton.IsEnabled = false;
-        CancelDownloadButton.IsEnabled = true;
-        DownloadProgressBar.Value = 0;
-        ProgressTextBlock.Text = $"准备下载 {items.Count} 个项目...";
-        ReceiveStatusTextBlock.Text = ProgressTextBlock.Text;
+        _receiveQueue.Verify = VerifyHashCheckBox.IsChecked == true;
+        _receiveQueue.SkipDuplicates = SkipDuplicateCheckBox.IsChecked == true;
+        _receiveQueue.Enqueue(items, saveDirectory);
 
-        var log = new Progress<string>(LogReceive);
-        var progress = new Progress<DownloadUpdate>(UpdateDownloadProgress);
+        TransferPreferences.Save(FolderTextBox.Text.Trim(), saveDirectory);
+        ReceiveStatusTextBlock.Text = $"已加入传输队列：{items.Count} 项";
+        LogReceive($"[队列] 已加入 {items.Count} 项，保存到：{saveDirectory}");
+    }
+
+    private void UpdateQueueUi()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(UpdateQueueUi);
+            return;
+        }
+
+        ReceiveQueueProgress.Value = _receiveQueue.OverallPercent;
+        ReceiveQueueSummary.Text = _receiveQueue.Items.Count == 0
+            ? "选择文件后开始下载"
+            : _receiveQueue.Summary;
+    }
+
+    private void QueuePause_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TransferTask task)
+        {
+            _receiveQueue.Pause(task);
+        }
+    }
+
+    private void QueueResume_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TransferTask task)
+        {
+            _receiveQueue.Resume(task);
+        }
+    }
+
+    private void QueueCancel_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TransferTask task)
+        {
+            _receiveQueue.Cancel(task);
+        }
+    }
+
+    private void QueueCancelAll_Click(object sender, RoutedEventArgs e)
+    {
+        _receiveQueue.CancelAll();
+    }
+
+    private void QueueClearFinished_Click(object sender, RoutedEventArgs e)
+    {
+        _receiveQueue.ClearFinished();
+    }
+
+    // ------------------------------------------------------------------
+    // 左侧可收起设置栏
+    // ------------------------------------------------------------------
+    private void ToggleSendSidebar_Click(object sender, RoutedEventArgs e)
+    {
+        _sendSidebarOpen = !_sendSidebarOpen;
+        ApplySidebarState(SendSidebar, SendSidebarColumn, SendSidebarToggleGlyph, _sendSidebarOpen);
+    }
+
+    private void ToggleReceiveSidebar_Click(object sender, RoutedEventArgs e)
+    {
+        _receiveSidebarOpen = !_receiveSidebarOpen;
+        ApplySidebarState(ReceiveSidebar, ReceiveSidebarColumn, ReceiveSidebarToggleGlyph, _receiveSidebarOpen);
+    }
+
+    private static void ApplySidebarState(
+        FrameworkElement sidebar, ColumnDefinition column, TextBlock glyph, bool open)
+    {
+        sidebar.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        column.Width = new GridLength(open ? 332 : 0);
+        glyph.Text = open ? "\uE76B" : "\uE76C";
+    }
+
+    // ------------------------------------------------------------------
+    // 共享目录列表
+    // ------------------------------------------------------------------
+    private void RefreshSharedFiles_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateSharedFiles();
+    }
+
+    /// <summary>把共享目录的顶层内容读到中间列表，文件夹在前并显示大小与修改时间。</summary>
+    private void UpdateSharedFiles(bool refreshLog = true)
+    {
+        string folder = FolderTextBox.Text.Trim().Trim('"');
+        _sharedItems.Clear();
+
+        if (!Directory.Exists(folder))
+        {
+            SharedSummaryText.Text = "尚未选择文件夹";
+            return;
+        }
+
+        SharedSummaryText.Text = "正在读取…";
+        _ = Task.Run(() =>
+        {
+            var items = new List<SharedFileItem>();
+            long totalBytes = 0;
+            int fileCount = 0;
+            string? error = null;
+            try
+            {
+                var info = new DirectoryInfo(folder);
+                foreach (DirectoryInfo directory in info.EnumerateDirectories()
+                             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    items.Add(new SharedFileItem
+                    {
+                        Name = directory.Name,
+                        FullPath = directory.FullName,
+                        IsDirectory = true,
+                        Modified = directory.LastWriteTimeUtc
+                    });
+                }
+
+                foreach (FileInfo file in info.EnumerateFiles()
+                             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    try
+                    {
+                        totalBytes += file.Length;
+                        fileCount++;
+                        items.Add(new SharedFileItem
+                        {
+                            Name = file.Name,
+                            FullPath = file.FullName,
+                            Size = file.Length,
+                            Modified = file.LastWriteTimeUtc
+                        });
+                    }
+                    catch (IOException)
+                    {
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                _sharedItems.Clear();
+                foreach (SharedFileItem item in items)
+                {
+                    _sharedItems.Add(item);
+                }
+                SharedSummaryText.Text = error is null
+                    ? $"{fileCount} 个文件  ·  {NetworkService.HumanSize(totalBytes)}  ·  双击可用资源管理器打开"
+                    : $"读取失败：{error}";
+            });
+        });
+
+        if (refreshLog)
+        {
+            LogSend($"[共享目录] 已刷新：{folder}");
+        }
+    }
+
+    private void SharedFilesGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source ||
+            ItemsControl.ContainerFromElement(SharedFilesGrid, source) is not DataGridRow ||
+            SharedFilesGrid.SelectedItem is not SharedFileItem item)
+        {
+            return;
+        }
 
         try
         {
-            int completed = await _receiver.DownloadItemsAsync(
-                items, saveDirectory, log, progress, _downloadCancellation.Token
-            );
-            DownloadProgressBar.Value = 100;
-            ProgressTextBlock.Text = "下载完成";
-            ReceiveStatusTextBlock.Text = $"下载完成：共 {completed} 个文件";
-            LogReceive($"[下载完成] 共完成 {completed} 个文件，保存到：{saveDirectory}");
-        }
-        catch (OperationCanceledException)
-        {
-            ReceiveStatusTextBlock.Text = "下载已取消";
-            LogReceive("[已取消] 下载已取消");
+            Process.Start(new ProcessStartInfo { FileName = item.FullPath, UseShellExecute = true });
         }
         catch (Exception ex)
         {
-            ReceiveStatusTextBlock.Text = "下载失败";
-            LogReceive($"[下载失败] {ex.Message}");
-            if (!_isClosing)
-            {
-                MessageBox.Show(this, ex.Message, "下载失败", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-        finally
-        {
-            _isDownloading = false;
-            CancelDownloadButton.IsEnabled = false;
-            if (!_isClosing)
-            {
-                ConnectButton.IsEnabled = true;
-                ScanButton.IsEnabled = true;
-            }
-            _downloadCancellation?.Dispose();
-            _downloadCancellation = null;
+            LogSend($"[打开失败] {ex.Message}");
         }
     }
 
-    private void UpdateDownloadProgress(DownloadUpdate update)
+    private void SharedDrop_DragOver(object sender, DragEventArgs e)
     {
-        if (update.Total > 0)
-        {
-            double percentage = Math.Min(100, update.Done * 100.0 / update.Total);
-            DownloadProgressBar.Value = percentage;
-            ProgressTextBlock.Text =
-                $"{percentage:F1}%  {NetworkService.HumanSize(update.Done)} / {NetworkService.HumanSize(update.Total)}";
-        }
-        else if (update.Done > 0)
-        {
-            DownloadProgressBar.Value = 0;
-            ProgressTextBlock.Text = $"已下载 {NetworkService.HumanSize(update.Done)}  {update.Text}";
-        }
-        else
-        {
-            ProgressTextBlock.Text = update.Text;
-        }
-        ReceiveStatusTextBlock.Text = $"正在下载：{update.Text}";
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop)
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+        e.Handled = true;
     }
 
-    private void CancelDownload_Click(object sender, RoutedEventArgs e)
+    /// <summary>把文件夹拖进来即可切换共享目录，并可按设置自动启动服务。</summary>
+    private async void SharedDrop_Drop(object sender, DragEventArgs e)
     {
-        if (_isDownloading)
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0)
         {
-            _downloadCancellation?.Cancel();
-            LogReceive("[取消] 已请求取消下载");
+            return;
+        }
+
+        string? folder = paths.FirstOrDefault(Directory.Exists);
+        if (folder is null)
+        {
+            folder = Path.GetDirectoryName(paths[0]);
+        }
+        if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+        {
+            return;
+        }
+
+        FolderTextBox.Text = folder;
+        UpdateSharedFiles(refreshLog: false);
+        TransferPreferences.Save(folder, SaveDirTextBox.Text.Trim());
+        LogSend($"[拖放] 已切换共享目录：{folder}");
+
+        if (AutoStartCheckBox.IsChecked == true)
+        {
+            await StartServerAsync();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 自动发现
+    // ------------------------------------------------------------------
+    private void UpdateDiscoveredDevices()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(UpdateDiscoveredDevices);
+            return;
+        }
+
+        IReadOnlyList<DiscoveredDevice> devices = _discovery.Devices;
+        DiscoveredList.ItemsSource = devices;
+        DiscoveryHintText.Text = devices.Count == 0
+            ? "正在监听局域网广播… 发送端启动共享后会自动出现在这里"
+            : $"发现 {devices.Count} 台正在共享的电脑，点击即可填入地址";
+    }
+
+    /// <summary>点击发现到的发送端：自动填入地址、端口与指纹；对方允许自动配对时连凭证一起填好。</summary>
+    private void DiscoveredDevice_Click(object sender, MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not DiscoveredDevice device)
+        {
+            return;
+        }
+
+        HostTextBox.Text = device.Address;
+        ReceivePortTextBox.Text = device.Port.ToString();
+        if (device.Fingerprint.Length == 64)
+        {
+            ReceiveFingerprintTextBox.Text = device.Fingerprint;
+        }
+        if (!string.IsNullOrEmpty(device.Token))
+        {
+            TokenTextBox.Text = ShareServer.FormatToken(device.Token);
+        }
+
+        ReceiveStatusTextBlock.Text = string.IsNullOrEmpty(device.Token)
+            ? $"已填入 {device.Name} 的地址与指纹，粘贴凭证即可连接"
+            : $"已填入 {device.Name} 的完整连接信息，可直接连接";
+        LogReceive($"[自动发现] {device.Name} {device.Address}:{device.Port}");
+    }
+
+    private void StartAdvertising()
+    {
+        _discovery.StartAdvertising(() =>
+        {
+            ShareServer? server = _server;
+            if (server is null || !server.IsRunning)
+            {
+                return null;
+            }
+            return new AdvertisePayload(
+                "leiwang/1", _discovery.LocalId, Environment.MachineName,
+                server.Port, server.CertificateFingerprint,
+                _allowAutoPair ? server.Token : null);
+        });
+    }
+
+    private void AutoPairSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        _allowAutoPair = AutoPairCheckBox.IsChecked == true;
+    }
+
+    // ------------------------------------------------------------------
+    // 发送端传输队列：对方正在下载的文件
+    // ------------------------------------------------------------------
+    private void OnOutgoingProgress(OutgoingUpdate update)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_outgoingIndex.TryGetValue(update.Id, out OutgoingRow? row))
+            {
+                row = new OutgoingRow(update.FileName, update.Remote);
+                _outgoingIndex[update.Id] = row;
+                _outgoingRows.Insert(0, row);
+            }
+
+            if (update.Finished)
+            {
+                row.Finish();
+                _outgoingMarks.Remove(update.Id);
+            }
+            else
+            {
+                string speedText = string.Empty;
+                if (_outgoingMarks.TryGetValue(update.Id, out (long Sent, long Tick) mark))
+                {
+                    double seconds = Math.Max(1, Environment.TickCount64 - mark.Tick) / 1000.0;
+                    double speed = (update.Sent - mark.Sent) / seconds;
+                    if (speed > 0)
+                    {
+                        speedText = NetworkService.HumanSize((long)speed) + "/s";
+                    }
+                }
+                _outgoingMarks[update.Id] = (update.Sent, Environment.TickCount64);
+                row.Report(update.Sent, update.Total, speedText);
+            }
+
+            UpdateSendQueueUi();
+        });
+    }
+
+    private void UpdateSendQueueUi()
+    {
+        int active = _outgoingRows.Count(row => !row.IsDone);
+        SendQueueSummary.Text = _outgoingRows.Count == 0
+            ? "对方下载时这里会显示实时进度"
+            : active > 0
+                ? $"{active} 个文件正在被下载"
+                : $"{_outgoingRows.Count} 个文件已完成";
+        SendQueueProgress.Value = _outgoingRows.Count == 0
+            ? 0
+            : _outgoingRows.Average(row => row.Progress);
+    }
+
+    private void SendQueueClear_Click(object sender, RoutedEventArgs e)
+    {
+        for (int index = _outgoingRows.Count - 1; index >= 0; index--)
+        {
+            if (_outgoingRows[index].IsDone)
+            {
+                _outgoingRows.RemoveAt(index);
+            }
+        }
+        UpdateSendQueueUi();
+    }
+
+    // ------------------------------------------------------------------
+    // 列表排序：文件夹优先，名称按自然排序
+    // ------------------------------------------------------------------
+    private void SharedFilesGrid_Sorting(object sender, DataGridSortingEventArgs e)
+    {
+        ApplySort(SharedFilesGrid, e);
+    }
+
+    private void FilesDataGrid_Sorting(object sender, DataGridSortingEventArgs e)
+    {
+        ApplySort(FilesDataGrid, e);
+    }
+
+    private static void ApplySort(DataGrid grid, DataGridSortingEventArgs e)
+    {
+        e.Handled = true;
+        string property = e.Column.SortMemberPath;
+        ListSortDirection direction = e.Column.SortDirection != ListSortDirection.Ascending
+            ? ListSortDirection.Ascending
+            : ListSortDirection.Descending;
+
+        foreach (DataGridColumn column in grid.Columns)
+        {
+            column.SortDirection = null;
+        }
+        e.Column.SortDirection = direction;
+
+        if (CollectionViewSource.GetDefaultView(grid.ItemsSource) is ListCollectionView view)
+        {
+            view.CustomSort = new FileEntryComparer(property, direction);
         }
     }
 
@@ -1211,28 +1592,35 @@ public partial class MainWindow : Window
         }
         _appearancePanelOpen = open;
 
+        // 抽屉动画期间暂停液态背景逐帧重绘、并临时摘掉大半径投影：
+        // 这两者都会抢占动画的渲染时间，导致开合看起来帧率很低。
+        Backdrop.SuspendRendering();
+        Effect? shadow = AppearancePanel.GlassShadow;
+        AppearancePanel.GlassShadow = null;
+
         if (open)
         {
             SyncAppearanceUi();
             AppearanceOverlay.Visibility = Visibility.Visible;
             AppearanceScrim.BeginAnimation(OpacityProperty,
-                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
             AppearancePanel.BeginAnimation(OpacityProperty,
-                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
             AppearancePanelTransform.BeginAnimation(TranslateTransform.XProperty, null);
             AppearancePanelTransform.X = 34;
             AppearancePanelTransform.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(0, TimeSpan.FromMilliseconds(300))
+                new DoubleAnimation(0, TimeSpan.FromMilliseconds(240))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
+            _ = RestorePanelChromeAsync(shadow, resumeBackdrop: false);
             return;
         }
 
-        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(170))
+        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(150))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
@@ -1246,18 +1634,43 @@ public partial class MainWindow : Window
         AppearanceScrim.BeginAnimation(OpacityProperty, fade);
         AppearancePanel.BeginAnimation(OpacityProperty, fade);
         AppearancePanelTransform.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(36, TimeSpan.FromMilliseconds(190))
+            new DoubleAnimation(36, TimeSpan.FromMilliseconds(170))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
+        _ = RestorePanelChromeAsync(shadow, resumeBackdrop: true);
+    }
+
+    /// <summary>动画结束后把投影与背景重绘恢复，避免一直停用。</summary>
+    private async Task RestorePanelChromeAsync(Effect? shadow, bool resumeBackdrop)
+    {
+        try
+        {
+            await Task.Delay(260);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        if (_isClosing)
+        {
+            return;
+        }
+
+        AppearancePanel.GlassShadow = shadow;
+        if (resumeBackdrop && !_appearancePanelOpen)
+        {
+            Backdrop.ResumeRendering();
+        }
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (_isDownloading && !_isClosing)
+        if (_receiveQueue.HasActiveTasks && !_isClosing)
         {
             MessageBoxResult result = MessageBox.Show(this,
-                "接收端正在下载，确定要退出吗？", "确认退出",
+                "接收端还有排队中的文件，确定要退出吗？", "确认退出",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (result != MessageBoxResult.Yes)
             {
@@ -1268,7 +1681,8 @@ public partial class MainWindow : Window
 
         _isClosing = true;
         _lifetimeCancellation.Cancel();
-        _downloadCancellation?.Cancel();
+        _receiveQueue.Dispose();
+        _discovery.Dispose();
         StopServer();
         _syncthing?.Dispose();
         AppearanceManager.Flush();

@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>雷网文件传输 - 换新电脑传文件 / 局域网大文件互传 / 网线雷电线直连</title>
-<meta name="description" content="雷网文件传输是一款免费的 Windows 大文件传输工具：换新电脑要搬几十 GB 资料、或两台电脑互传文件，同一路由器、同一 Wi-Fi、网线直连或雷电线直连都能整文件夹批量传。免安装免注册、数据不经服务器，支持断点续传、整目录批量下载与文件夹双向同步。">
+<meta name="description" content="雷网文件传输是一款免费的 Windows 大文件传输工具：换新电脑要搬几十 GB 资料、或两台电脑互传文件，同一路由器、同一 Wi-Fi、网线直连或雷电线直连都能整文件夹批量传。免安装免注册、数据不经服务器，同网段自动发现、传输队列可暂停续传、传完自动 SHA-256 校验，还支持文件夹双向同步。">
 <meta name="keywords" content="换电脑传文件,电脑搬家传资料,大文件传输,批量传文件,局域网传文件,两台电脑传文件,电脑互传,网线直连传文件,雷电线传文件,局域网文件传输工具,Windows传文件,不用U盘传文件,文件夹同步,免安装传文件">
 <meta name="author" content="TQL025">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://lqt250.github.io/LeiWang-FileTransfer/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="雷网文件传输 - 换新电脑传文件 / 局域网大文件互传 / 网线雷电线直连">
-<meta property="og:description" content="免费的 Windows 大文件传输工具：换新电脑搬几十 GB 资料、两台电脑直连互传，免安装免注册，支持断点续传、整目录批量下载与文件夹双向同步。">
+<meta property="og:description" content="免费的 Windows 大文件传输工具：换新电脑搬几十 GB 资料、两台电脑直连互传，免安装免注册，自动发现同网段电脑、队列可暂停续传、传完自动校验。">
 <meta property="og:url" content="https://lqt250.github.io/LeiWang-FileTransfer/">
 <meta property="og:site_name" content="雷网文件传输">
 <style>
@@ -172,19 +172,19 @@
 <main>
   <section class="hero">
     <div class="wrap">
-      <span class="badge">v3.1.2 · Windows 10 / 11 · 免费 · AGPL-3.0 开源</span>
+      <span class="badge">v3.2.0 · Windows 10 / 11 · 免费 · AGPL-3.0 开源</span>
       <h1>换新电脑、两台电脑互传，<br><span>一根网线就够，几十 GB 整文件夹搬过去</span></h1>
       <p class="lede">
-        换电脑时把旧电脑的整个资料盘选进来，新电脑一键批量下载，断点续传，几百 GB 也不用守着。
+        换电脑时把旧电脑的整个资料盘选进来，新电脑一键批量下载，断点续传、传完自动校验，几百 GB 也不用守着。
         平时两台电脑传文件同样两个页签：一边选文件夹点开始，另一边粘贴地址点下载。
         数据只在两台电脑之间直连，不经过任何服务器；两台电脑都有雷电口时换成雷电线，速度还能再快近十倍。
       </p>
       <div class="cta">
-        <a class="btn primary" href="https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases/download/v3.1.2/LeiWang-Offline-Setup.exe">下载离线安装包（国内直链）</a>
-        <a class="btn ghost" href="https://github.com/LQT250/LeiWang-FileTransfer/releases/latest/download/LeiWang-Offline-Setup.exe">GitHub 直链下载</a>
+        <a class="btn primary" href="https://github.com/LQT250/LeiWang-FileTransfer/releases/latest/download/LeiWang-Offline-Setup.exe">下载离线安装包（v3.2.0 最新版）</a>
+        <a class="btn ghost" href="https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases">Gitee 下载（国内镜像）</a>
       </div>
       <p class="meta-note">
-        点上面任意一个按钮，直接开始下载 <strong>Windows 64 位离线安装包</strong>（约 85 MB，v3.1.2），双击安装即可，断网也能装完。
+        点上面任意一个按钮，直接开始下载 <strong>Windows 64 位离线安装包</strong>（约 85 MB，v3.2.0），双击安装即可，断网也能装完。
         <a href="https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases">查看全部版本与其它格式</a>
       </p>
       <div class="stats">
@@ -227,6 +227,21 @@
           <p>内置同步内核，两台电脑的同一文件夹自动保持一致，删除进回收站保留 30 天可恢复。</p>
         </div>
         <div class="card feature">
+          <div class="ico">📡</div>
+          <h3>同网段自动发现</h3>
+          <p>正在共享的电脑会自动出现在接收端列表里，点一下就连上，不用手抄 IP 和端口。</p>
+        </div>
+        <div class="card feature">
+          <div class="ico">📋</div>
+          <h3>传输队列与续传</h3>
+          <p>排队执行、实时进度与速度，可暂停 / 继续 / 取消；发送端也能看到对方下载到哪一步。</p>
+        </div>
+        <div class="card feature">
+          <div class="ico">✅</div>
+          <h3>传完自动校验</h3>
+          <p>每个文件下载完对照服务端 SHA-256 核对，确认没有传坏；内容相同的文件自动跳过。</p>
+        </div>
+        <div class="card feature">
           <div class="ico">👁</div>
           <h3>同步目录内直接预览</h3>
           <p>在程序里浏览同步文件夹，单击即可预览图片与文本，双击进入子目录，不用来回开资源管理器。</p>
@@ -238,11 +253,11 @@
   <section id="migrate">
     <div class="wrap">
       <h2>换新电脑，资料怎么整盘搬过去</h2>
-      <p class="sub">不用 U 盘来回拷、不用网盘中转：一根网线或同一个路由器，几十上百 GB 也能一次搬完。</p>
+      <p class="sub">不用 U 盘来回拷、不用网盘中转：一根网线或同一个路由器，几十上百 GB 也能一次搬完，传完自动校验。</p>
       <ol class="steps">
         <li><strong>两台电脑各装一次，用网线或同一 Wi-Fi 连起来</strong><span>新机旧机都装上雷网文件传输。有网线或雷电线直连最好，速度比 Wi-Fi 稳定得多，几十 GB 也就十几分钟。</span></li>
         <li><strong>旧电脑：选要搬的文件夹，点「开始传输服务」</strong><span>把桌面、文档、图片、D 盘资料整个选进来（也可以只选某几个大文件夹），点启动后会给出带凭证的地址，把地址和凭证发给新电脑。</span></li>
-        <li><strong>新电脑：粘贴地址，整目录下载</strong><span>在「接收端」粘贴地址连接，进目录后全选或整目录下载。支持断点续传，中途断网、关机，重连后接着传。</span></li>
+        <li><strong>新电脑：粘贴地址，整目录下载</strong><span>在「接收端」粘贴地址连接，进目录后全选或整目录下载。支持断点续传，中途断网、关机，重连后接着传；每个文件传完自动做 SHA-256 校验。</span></li>
       </ol>
       <div class="grid g2" style="margin-top:18px">
         <div class="card">
@@ -303,6 +318,7 @@
       <details><summary>同步显示已连接，但另一台看不到文件？</summary><p>设备配对只代表两台电脑互相认识，还要两端各选一次同步文件夹才会传文件。v3.1.1 起状态文本会直接提示是哪一种情况。</p></details>
       <details><summary>换电脑要搬几百 GB 资料，用这个合适吗？</summary><p>合适。旧电脑把要搬的文件夹直接共享，新电脑递归下载、边下边写盘，内存占用与文件大小无关，只受磁盘空间限制；中断可续传，边下边写盘，几百 GB 也不需要额外的内存。</p></details>
       <details><summary>旧电脑需要先重装或清空吗？</summary><p>不用。旧电脑保持原样即可：装好本工具、选好要搬的文件夹、点启动，等新电脑全部下载完再处理旧机器。</p></details>
+      <details><summary>怎么确认文件没有传坏？</summary><p>接收端每下载完一个文件都会向发送端取该文件的 SHA-256 并本地重算比对，一致才会在队列里标记「已校验」，不一致会单独提示。大小与修改时间都相同的文件会直接跳过，不会重复传一遍。</p></details>
       <details><summary>传大文件会占很多内存吗？</summary><p>不会。接收端边下边写盘，内存占用与文件大小无关，只有磁盘空间是限制。</p></details>
     </div>
   </section>
@@ -327,8 +343,8 @@
   "alternateName": "LeiWang FileTransfer",
   "operatingSystem": "Windows 10, Windows 11",
   "applicationCategory": "UtilitiesApplication",
-  "description": "免费的 Windows 大文件传输工具：换新电脑搬几十 GB 资料、两台电脑互传文件，支持同一路由器、同一 Wi-Fi、网线直连与雷电线直连，可整文件夹批量传，并内置断点续传与文件夹双向同步。",
-  "softwareVersion": "3.1.2",
+  "description": "免费的 Windows 大文件传输工具：换新电脑搬几十 GB 资料、两台电脑互传文件，支持同一路由器、同一 Wi-Fi、网线直连与雷电线直连，可整文件夹批量传，自动发现同网段电脑、传输队列可暂停续传、传完自动 SHA-256 校验，并内置文件夹双向同步。",
+  "softwareVersion": "3.2.0",
   "inLanguage": "zh-CN",
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
   "downloadUrl": "https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases",

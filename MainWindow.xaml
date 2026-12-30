@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:LeiWang"
         Title="雷网文件传输 - 局域网直连"
-        Width="1120" Height="840" MinWidth="980" MinHeight="800"
+        Width="1200" Height="1120" MinWidth="1000" MinHeight="820"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource WindowBackgroundBrush}"
@@ -501,8 +501,8 @@
 
         <!-- ===== 液态玻璃分段标签页 ===== -->
         <Style x:Key="TabItemStyle" TargetType="TabItem">
-            <Setter Property="Padding" Value="26,7" />
-            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Padding" Value="30,7,30,13" />
+            <Setter Property="Margin" Value="0" />
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="Cursor" Value="Hand" />
@@ -511,14 +511,19 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
                         <Border x:Name="TabBorder" CornerRadius="15" Background="Transparent"
-                                BorderBrush="Transparent" BorderThickness="0"
-                                Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                                BorderBrush="Transparent" BorderThickness="1"
+                                SnapsToDevicePixels="True">
                             <Grid>
                                 <Border x:Name="TabHover" CornerRadius="14"
                                         Background="{DynamicResource TabHoverBrush}" Opacity="0" />
                                 <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center"
+                                                  VerticalAlignment="Center" Margin="{TemplateBinding Padding}"
                                                   TextElement.Foreground="{TemplateBinding Foreground}" />
+                                <Rectangle x:Name="TabUnderline" Height="3" Width="18"
+                                           RadiusX="1.5" RadiusY="1.5"
+                                           Fill="{DynamicResource AccentBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                           Margin="0,0,0,5" Opacity="0" />
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -527,8 +532,8 @@
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="TabHover" Property="Opacity" Value="0" />
-                                <Setter Property="Foreground" Value="{DynamicResource TabSelectedTextBrush}" />
-                                <Setter Property="FontWeight" Value="SemiBold" />
+                                <Setter TargetName="TabUnderline" Property="Opacity" Value="1" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -552,15 +557,6 @@
                                     BorderBrush="{DynamicResource TabTrackBorderBrush}"
                                     BorderThickness="1" Padding="3">
                                 <Grid>
-                                    <Border x:Name="PART_SelectionPill" CornerRadius="15" Width="84"
-                                            Background="{DynamicResource TabPillBrush}"
-                                            HorizontalAlignment="Left" VerticalAlignment="Stretch"
-                                            IsHitTestVisible="False"
-                                            Effect="{DynamicResource PillShadowEffect}">
-                                        <Border.RenderTransform>
-                                            <TranslateTransform X="0" />
-                                        </Border.RenderTransform>
-                                    </Border>
                                     <TabPanel x:Name="PART_TabPanel" IsItemsHost="True" Background="Transparent" />
                                 </Grid>
                             </Border>
@@ -936,6 +932,40 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- ===== 传输队列：小胶囊按钮与可见性转换 ===== -->
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="QueueActionButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="Margin" Value="5,0,0,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="QueueChip" CornerRadius="8"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource FieldBorderBrush}" BorderThickness="1"
+                                Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="QueueChip" Property="Background" Value="{DynamicResource FieldHoverBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="QueueChip" Property="Background" Value="{DynamicResource FieldFocusBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -1022,340 +1052,571 @@
         </Grid>
 
         <!-- ===== 主内容 ===== -->
+        <!-- ===== 主内容：发送端 / 接收端（左侧可收起设置 + 中间文件列表 + 底部传输队列）===== -->
         <local:GlassTabControl Grid.Row="1" x:Name="MainTabs" Style="{StaticResource GlassTabControlStyle}"
-                               Visibility="Collapsed"
-                               Margin="20,6,20,12">
+                               Visibility="Collapsed" Margin="20,4,20,10">
             <TabItem Header="发送端" Style="{StaticResource TabItemStyle}">
-                <Grid>
+                <Grid Margin="0,10,0,0">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" MinHeight="96" />
+                        <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <local:GlassSurface Grid.Row="0" Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
-                                <Border Style="{StaticResource SectionChipStyle}">
-                                    <TextBlock Text="01" Style="{StaticResource SectionNumberStyle}" />
-                                </Border>
-                                <TextBlock Text="选择传输文件夹" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="SendSidebarColumn" Width="332" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ScrollViewer x:Name="SendSidebar" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+                            <StackPanel>
+                                <local:GlassSurface Style="{StaticResource CardStyle}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,8">
+                                            <Border Style="{StaticResource SectionChipStyle}">
+                                                <TextBlock Text="01" Style="{StaticResource SectionNumberStyle}" />
+                                            </Border>
+                                            <TextBlock Text="共享文件夹" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                        <TextBox x:Name="FolderTextBox" Style="{StaticResource TextBoxStyle}"
+                                                 KeyDown="FolderTextBox_KeyDown" />
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <local:GlassButton Content="浏览文件夹" Style="{StaticResource ButtonStyle}"
+                                                               Click="BrowseFolder_Click" />
+                                            <local:GlassButton Content="刷新列表" Style="{StaticResource ButtonStyle}"
+                                                               Click="RefreshSharedFiles_Click" />
+                                        </WrapPanel>
+                                        <CheckBox x:Name="AutoStartCheckBox" Content="选择后自动启动" Style="{StaticResource SwitchStyle}"
+                                                  IsChecked="True" Margin="2,10,0,0" />
+                                        <TextBlock Text="也可以把文件夹直接拖到右侧列表"
+                                                   Style="{StaticResource MutedTextStyle}" Margin="2,6,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </local:GlassSurface>
+
+                                <local:GlassSurface Style="{StaticResource CardStyle}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,8">
+                                            <Border Style="{StaticResource SectionChipStyle}">
+                                                <TextBlock Text="02" Style="{StaticResource SectionNumberStyle}" />
+                                            </Border>
+                                            <TextBlock Text="网络与端口" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                        <ComboBox x:Name="SendIpComboBox" Style="{StaticResource ComboBoxStyle}"
+                                                  DisplayMemberPath="Display" SelectionChanged="SendIpComboBox_SelectionChanged" />
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <local:GlassButton Content="刷新网卡" Style="{StaticResource ButtonStyle}"
+                                                               Click="RefreshSendAdapters_Click" />
+                                            <local:GlassButton Content="设置直连 IP（管理员）" Style="{StaticResource ButtonStyle}"
+                                                               Click="ConfigureSendIp_Click" />
+                                        </WrapPanel>
+                                        <Grid Margin="0,4,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="96" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="服务端口" Style="{StaticResource FieldLabelStyle}" />
+                                            <TextBox Grid.Column="1" x:Name="SendPortTextBox" Text="8000"
+                                                     Style="{StaticResource TextBoxStyle}" Margin="0,0,8,0" />
+                                            <local:GlassButton Grid.Column="2" Content="放行防火墙" Style="{StaticResource ButtonStyle}"
+                                                               Click="AddFirewallRule_Click" />
+                                        </Grid>
+                                        <CheckBox x:Name="ZipCheckBox" Content="传输前打包为 ZIP" Style="{StaticResource SwitchStyle}"
+                                                  Margin="2,10,0,0" ToolTip="小文件很多时打包成一个 ZIP，对方一次下载完成" />
+                                        <TextBlock Text="全程强制 HTTPS 加密，地址中包含 128 位凭证"
+                                                   Style="{StaticResource MutedTextStyle}" Margin="2,8,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </local:GlassSurface>
+
+                                <local:GlassSurface Style="{StaticResource CardStyle}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,8">
+                                            <Border Style="{StaticResource SectionChipStyle}">
+                                                <TextBlock Text="03" Style="{StaticResource SectionNumberStyle}" />
+                                            </Border>
+                                            <TextBlock Text="传输服务" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <local:GlassButton x:Name="StartButton" Content="开始传输服务" Style="{StaticResource PrimaryButtonStyle}"
+                                                               Margin="0" Click="StartServer_Click" />
+                                            <local:GlassButton Grid.Column="2" x:Name="StopButton" Content="停止" Style="{StaticResource DangerButtonStyle}"
+                                                               IsEnabled="False" Margin="0" Click="StopServer_Click" />
+                                        </Grid>
+                                        <Border Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource InsetBorderBrush}"
+                                                BorderThickness="1" CornerRadius="12" Padding="12,8" Margin="0,10,0,8">
+                                            <TextBlock x:Name="UrlTextBlock" Text="尚未启动" FontFamily="Consolas" FontSize="13"
+                                                       FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
+                                                       TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                        </Border>
+                                        <WrapPanel Margin="0,0,0,6">
+                                            <local:GlassButton Content="复制地址" Style="{StaticResource ButtonStyle}" Click="CopyUrl_Click" />
+                                            <local:GlassButton Content="浏览器自测" Style="{StaticResource ButtonStyle}" Click="LocalTest_Click" />
+                                        </WrapPanel>
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="凭证" Style="{StaticResource FieldLabelStyle}" />
+                                            <TextBox Grid.Column="1" x:Name="TokenTextBlock" Text="启动服务后生成" FontFamily="Consolas" FontSize="13"
+                                                     FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
+                                                     Background="Transparent" BorderThickness="0" Padding="0"
+                                                     IsReadOnly="True" IsReadOnlyCaretVisible="True"
+                                                     VerticalAlignment="Center" VerticalContentAlignment="Center"
+                                                     MinWidth="120" />
+                                            <local:GlassButton Grid.Column="2" Content="复制" Style="{StaticResource ButtonStyle}"
+                                                               Margin="6,0,0,0" Padding="10,4" MinHeight="28" Click="CopyToken_Click" />
+                                        </Grid>
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="指纹" Style="{StaticResource FieldLabelStyle}" />
+                                            <TextBox Grid.Column="1" x:Name="FingerprintTextBox" Text="启动服务后生成" IsReadOnly="True"
+                                                     Style="{StaticResource TextBoxStyle}" FontFamily="Consolas" FontSize="10.5" />
+                                            <local:GlassButton Grid.Column="2" Content="复制" Style="{StaticResource ButtonStyle}"
+                                                               Margin="6,0,0,0" Padding="10,4" MinHeight="28" Click="CopyFingerprint_Click" />
+                                        </Grid>
+                                        <local:GlassButton Content="重新生成凭证（旧凭证立即失效）" Style="{StaticResource ButtonStyle}"
+                                                           Margin="0" Click="RegenerateToken_Click" />
+                                        <Border Height="1" Background="{DynamicResource InsetBorderBrush}" Margin="0,10,0,10" />
+                                        <CheckBox x:Name="AutoPairCheckBox" Content="允许同网段电脑自动发现" Style="{StaticResource SwitchStyle}"
+                                                  IsChecked="True" Checked="AutoPairSwitch_Changed" Unchecked="AutoPairSwitch_Changed" />
+                                        <TextBlock Text="接收端打开程序即可看到这台电脑"
+                                                   Style="{StaticResource MutedTextStyle}" Margin="2,8,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </local:GlassSurface>
                             </StackPanel>
+                        </ScrollViewer>
+
+                        <Grid Grid.Column="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <local:GlassSurface Style="{StaticResource CardStyle}" AllowDrop="True"
+                                                DragOver="SharedDrop_DragOver" Drop="SharedDrop_Drop">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Top" Margin="2,0,2,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <local:GlassButton x:Name="SendSidebarToggle" Style="{StaticResource ButtonStyle}"
+                                                           Padding="9,3" MinHeight="28" Margin="0,0,10,0"
+                                                           Click="ToggleSendSidebar_Click" ToolTip="收起 / 展开左侧设置">
+                                            <TextBlock x:Name="SendSidebarToggleGlyph" Text="&#xE76B;" FontFamily="Segoe MDL2 Assets"
+                                                       FontSize="11" VerticalAlignment="Center" />
+                                        </local:GlassButton>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="共享内容" Style="{StaticResource SectionTitleStyle}" />
+                                            <TextBlock x:Name="SharedSummaryText" Text="尚未选择文件夹"
+                                                       Style="{StaticResource MutedTextStyle}" Margin="10,1,0,0" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                            <local:GlassButton Content="刷新" Style="{StaticResource ButtonStyle}"
+                                                               Click="RefreshSharedFiles_Click" />
+                                            <local:GlassButton Content="打开文件夹" Style="{StaticResource ButtonStyle}" Margin="0"
+                                                               Click="OpenSharedFolder_Click" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock DockPanel.Dock="Bottom" x:Name="SendStatusTextBlock"
+                                               Text="就绪  ·  请选择要共享的文件夹"
+                                               Style="{StaticResource MutedTextStyle}" Margin="4,6,0,0"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Border Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource InsetBorderBrush}"
+                                            BorderThickness="1" CornerRadius="14" Padding="4">
+                                        <DataGrid x:Name="SharedFilesGrid" Style="{StaticResource DataGridStyle}"
+                                                  AutoGenerateColumns="False" SelectionMode="Extended"
+                                                  ColumnHeaderStyle="{StaticResource DataGridHeaderStyle}"
+                                                  CellStyle="{StaticResource DataGridCellStyle}"
+                                                  RowStyle="{StaticResource DataGridRowStyle}"
+                                                  Sorting="SharedFilesGrid_Sorting"
+                                                  MouseDoubleClick="SharedFilesGrid_MouseDoubleClick">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="*" />
+                                                <DataGridTextColumn Header="大小" Binding="{Binding SizeText}"
+                                                                    SortMemberPath="Size" Width="110" />
+                                                <DataGridTextColumn Header="修改时间" Binding="{Binding TimeText}"
+                                                                    SortMemberPath="Modified" Width="150" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </Border>
+                                </DockPanel>
+                            </local:GlassSurface>
+
+                            <local:GlassSurface Grid.Row="1" Style="{StaticResource CardStyle}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="运行日志" Style="{StaticResource SectionTitleStyle}"
+                                               Margin="2,0,0,6" />
+                                    <TextBox x:Name="SendLogTextBox" Style="{StaticResource LogStyle}" Height="64" />
+                                </DockPanel>
+                            </local:GlassSurface>
+                        </Grid>
+                    </Grid>
+
+                    <local:GlassSurface Grid.Row="1" Style="{StaticResource CardStyle}" Height="156" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox x:Name="FolderTextBox" Style="{StaticResource TextBoxStyle}"
-                                         KeyDown="FolderTextBox_KeyDown" />
-                                <local:GlassButton Grid.Column="1" Content="浏览文件夹" Style="{StaticResource ButtonStyle}"
-                                                   Margin="8,0,12,0" Click="BrowseFolder_Click" />
-                                <CheckBox Grid.Column="2" x:Name="AutoStartCheckBox" Content="选择后自动启动"
-                                          Style="{StaticResource SwitchStyle}" IsChecked="True"
-                                          VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="传输队列" Style="{StaticResource SectionTitleStyle}" />
+                                    <TextBlock x:Name="SendQueueSummary" Text="对方下载时这里会显示实时进度"
+                                               Style="{StaticResource MutedTextStyle}" Margin="10,1,0,0" />
+                                </StackPanel>
+                                <local:GlassButton Grid.Column="1" Content="清空已完成" Style="{StaticResource ButtonStyle}"
+                                                   Margin="0" Padding="12,4" MinHeight="28" Click="SendQueueClear_Click" />
                             </Grid>
-                        </StackPanel>
+                            <ProgressBar Grid.Row="1" x:Name="SendQueueProgress" Style="{StaticResource GlassProgressStyle}"
+                                         Height="7" Margin="0,9,0,9" />
+                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl x:Name="SendQueueList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="12" Background="{DynamicResource InsetBrush}"
+                                                    BorderBrush="{DynamicResource InsetBorderBrush}" BorderThickness="1"
+                                                    Padding="10,6" Margin="0,0,0,6">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="150" />
+                                                        <ColumnDefinition Width="96" />
+                                                        <ColumnDefinition Width="86" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource TextBrush}" />
+                                                        <TextBlock Text="{Binding Detail}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource MutedTextBrush}" />
+                                                    </StackPanel>
+                                                    <ProgressBar Grid.Column="1" Value="{Binding Progress}" Height="8"
+                                                                 Style="{StaticResource GlassProgressStyle}"
+                                                                 VerticalAlignment="Center" Margin="10,0" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding StateText}" FontSize="11.5"
+                                                               VerticalAlignment="Center" Margin="8,0"
+                                                               Foreground="{DynamicResource MutedTextBrush}" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding SpeedText}" FontSize="11.5"
+                                                               FontFamily="Consolas" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
                     </local:GlassSurface>
-
-                    <local:GlassSurface Grid.Row="1" Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
-                                <Border Style="{StaticResource SectionChipStyle}">
-                                    <TextBlock Text="02" Style="{StaticResource SectionNumberStyle}" />
-                                </Border>
-                                <TextBlock Text="网络与端口" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
-                            </StackPanel>
-                            <Grid Margin="0,0,0,7">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="本机访问 IP" Style="{StaticResource FieldLabelStyle}" />
-                                <ComboBox Grid.Column="1" x:Name="SendIpComboBox" Style="{StaticResource ComboBoxStyle}"
-                                          DisplayMemberPath="Display" SelectionChanged="SendIpComboBox_SelectionChanged" />
-                                <local:GlassButton Grid.Column="2" Content="刷新" Style="{StaticResource ButtonStyle}"
-                                                   Margin="8,0" Click="RefreshSendAdapters_Click" />
-                                <local:GlassButton Grid.Column="3" Content="设置直连 IP（管理员）" Style="{StaticResource ButtonStyle}"
-                                                   Margin="0" Click="ConfigureSendIp_Click" />
-                            </Grid>
-                            <WrapPanel>
-                                <TextBlock Text="服务端口" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
-                                <TextBox x:Name="SendPortTextBox" Text="8000" Width="90"
-                                         Style="{StaticResource TextBoxStyle}" Margin="0,0,10,0" />
-                                <local:GlassButton Content="放行防火墙端口（管理员）" Style="{StaticResource ButtonStyle}"
-                                                   Margin="0,0,10,0" Click="AddFirewallRule_Click" />
-                                <CheckBox x:Name="ZipCheckBox" Content="传输前自动打包为 ZIP（小文件较多时推荐）"
-                                          Style="{StaticResource SwitchStyle}" VerticalAlignment="Center"
-                                          Margin="0,0,14,0" />
-                                <TextBlock Text="全程强制 HTTPS 加密" Foreground="{DynamicResource AccentBrush}"
-                                           FontWeight="Medium" VerticalAlignment="Center" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </local:GlassSurface>
-
-                    <local:GlassSurface Grid.Row="2" Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
-                                <Border Style="{StaticResource SectionChipStyle}">
-                                    <TextBlock Text="03" Style="{StaticResource SectionNumberStyle}" />
-                                </Border>
-                                <TextBlock Text="传输服务" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
-                            </StackPanel>
-                            <WrapPanel Margin="0,0,0,8">
-                                <local:GlassButton x:Name="StartButton" Content="开始传输服务" Style="{StaticResource PrimaryButtonStyle}"
-                                                   Click="StartServer_Click" />
-                                <local:GlassButton x:Name="StopButton" Content="停止服务" Style="{StaticResource DangerButtonStyle}"
-                                                   IsEnabled="False" Click="StopServer_Click" />
-                                <local:GlassButton Content="复制访问地址" Style="{StaticResource ButtonStyle}" Click="CopyUrl_Click" />
-                                <local:GlassButton Content="浏览器自测" Style="{StaticResource ButtonStyle}" Click="LocalTest_Click" />
-                                <local:GlassButton Content="打开共享文件夹" Style="{StaticResource ButtonStyle}" Click="OpenSharedFolder_Click" />
-                            </WrapPanel>
-                            <TextBlock Text="对方电脑访问地址" FontWeight="SemiBold" Margin="2,0,0,6"
-                                       Foreground="{DynamicResource TextBrush}" />
-                            <Border Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource InsetBorderBrush}"
-                                    BorderThickness="1" CornerRadius="14" Padding="14,9" Margin="0,0,0,8">
-                                <TextBlock x:Name="UrlTextBlock" Text="尚未启动" FontFamily="Consolas" FontSize="16"
-                                           FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
-                                           TextTrimming="CharacterEllipsis" />
-                            </Border>
-                            <WrapPanel Margin="0,0,0,2">
-                                <TextBlock Text="访问凭证" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
-                                <TextBox x:Name="TokenTextBlock" Text="—" FontFamily="Consolas" FontSize="16"
-                                         FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
-                                         Background="Transparent" BorderThickness="0" Padding="0"
-                                         IsReadOnly="True" IsReadOnlyCaretVisible="True"
-                                         VerticalAlignment="Center" VerticalContentAlignment="Center"
-                                         MinWidth="180" Margin="0,0,10,0" />
-                                <local:GlassButton Content="复制凭证" Style="{StaticResource ButtonStyle}"
-                                                   Margin="0,0,10,0" Click="CopyToken_Click" />
-                                <local:GlassButton Content="重新生成凭证（旧凭证立即失效）" Style="{StaticResource ButtonStyle}"
-                                                   Click="RegenerateToken_Click" />
-                            </WrapPanel>
-                            <Grid Margin="2,4,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="证书指纹（SHA-256）" Style="{StaticResource FieldLabelStyle}" />
-                                <TextBox Grid.Column="1" x:Name="FingerprintTextBox" Text="—" IsReadOnly="True"
-                                         Style="{StaticResource TextBoxStyle}" FontFamily="Consolas" FontSize="11"
-                                         Margin="0,0,8,0" />
-                                <local:GlassButton Grid.Column="2" Content="复制指纹" Style="{StaticResource ButtonStyle}"
-                                                   Margin="0" Click="CopyFingerprint_Click" />
-                            </Grid>
-                            <TextBlock Text="请把完整访问地址发给接收端，地址已包含 128 位凭证和证书指纹；也可手动输入 IP、端口、凭证和指纹。浏览器提示自签名证书警告属于正常现象。"
-                                       Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </local:GlassSurface>
-
-                    <local:GlassSurface Grid.Row="3" Style="{StaticResource CardStyle}">
-                        <DockPanel>
-                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="2,0,0,7">
-                                <Border Style="{StaticResource SectionChipStyle}">
-                                    <TextBlock Text="04" Style="{StaticResource SectionNumberStyle}" />
-                                </Border>
-                                <TextBlock Text="运行日志" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
-                            </StackPanel>
-                            <TextBox x:Name="SendLogTextBox" Style="{StaticResource LogStyle}" MinHeight="90" />
-                        </DockPanel>
-                    </local:GlassSurface>
-                    <Border Grid.Row="4" Style="{StaticResource StatusBorderStyle}">
-                        <StackPanel Orientation="Horizontal">
-                            <Grid Width="9" Height="9" VerticalAlignment="Center">
-                                <Ellipse Style="{StaticResource PulseRingStyle}" />
-                                <Ellipse Width="7" Height="7" Fill="{DynamicResource DotGreenBrush}"
-                                         Effect="{DynamicResource DotGlowEffect}"
-                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Grid>
-                            <TextBlock x:Name="SendStatusTextBlock" Text="就绪  ·  请选择要传输的文件夹"
-                                       Style="{StaticResource MutedTextStyle}" Margin="8,0,0,0"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Border>
                 </Grid>
             </TabItem>
 
             <TabItem Header="接收端" Style="{StaticResource TabItemStyle}">
-                <Grid>
+                <Grid Margin="0,10,0,0">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" MinHeight="150" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <local:GlassSurface Grid.Row="0" Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
-                                <Border Style="{StaticResource SectionChipStyle}">
-                                    <TextBlock Text="01" Style="{StaticResource SectionNumberStyle}" />
-                                </Border>
-                                <TextBlock Text="直连网络" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
-                            </StackPanel>
-                            <Grid Margin="0,0,0,7">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="本机直连 IP" Style="{StaticResource FieldLabelStyle}" />
-                                <ComboBox Grid.Column="1" x:Name="ReceiveIpComboBox" Style="{StaticResource ComboBoxStyle}"
-                                          DisplayMemberPath="Display" />
-                                <local:GlassButton Grid.Column="2" Content="刷新" Style="{StaticResource ButtonStyle}"
-                                                   Margin="8,0" Click="RefreshReceiveAdapters_Click" />
-                                <local:GlassButton Grid.Column="3" Content="设置本机 IP（管理员）" Style="{StaticResource ButtonStyle}"
-                                                   Margin="0" Click="ConfigureReceiveIp_Click" />
-                            </Grid>
-                            <WrapPanel Margin="0,0,0,5">
-                                <TextBlock Text="发送端 IP" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
-                                <TextBox x:Name="HostTextBox" Text="192.168.10.1" Width="170"
-                                         Style="{StaticResource TextBoxStyle}" Margin="0,0,10,0" />
-                                <TextBlock Text="端口" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ReceivePortTextBox" Text="8000" Width="100"
-                                         Style="{StaticResource TextBoxStyle}" Margin="0,0,10,0" />
-                                <TextBlock Text="凭证" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
-                                <TextBox x:Name="TokenTextBox" Width="240" Style="{StaticResource TextBoxStyle}"
-                                         Margin="0,0,10,0" ToolTip="输入发送端显示的 26 位凭证，连字符可省略" />
-                                <TextBlock Text="强制 HTTPS" Foreground="{DynamicResource AccentBrush}"
-                                           FontWeight="Medium" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                <local:GlassButton x:Name="ConnectButton" Content="连接并浏览文件" Style="{StaticResource PrimaryButtonStyle}"
-                                                   Click="Connect_Click" />
-                                <local:GlassButton x:Name="ScanButton" Content="扫描端口" Style="{StaticResource ButtonStyle}"
-                                                   ToolTip="依次扫描 8000–8049 端口，寻找正在运行的发送端"
-                                                   Click="ScanPorts_Click" />
-                            </WrapPanel>
-                            <Grid Margin="2,0,0,5">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="证书指纹" Style="{StaticResource FieldLabelStyle}" />
-                                <TextBox Grid.Column="1" x:Name="ReceiveFingerprintTextBox"
-                                         Style="{StaticResource TextBoxStyle}" FontFamily="Consolas" FontSize="11"
-                                         ToolTip="首次连接必须提供发送端完整地址中的 SHA-256 证书指纹" />
-                            </Grid>
-                            <TextBlock Text="将发送端完整地址粘贴到“发送端 IP”，端口、凭证和证书指纹会自动识别；手动连接时四项均需填写。"
-                                       Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </local:GlassSurface>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="ReceiveSidebarColumn" Width="332" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
-                    <local:GlassSurface Grid.Row="1" Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
-                                <Border Style="{StaticResource SectionChipStyle}">
-                                    <TextBlock Text="02" Style="{StaticResource SectionNumberStyle}" />
-                                </Border>
-                                <TextBlock Text="本地保存目录" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
+                        <ScrollViewer x:Name="ReceiveSidebar" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+                            <StackPanel>
+                                <local:GlassSurface Style="{StaticResource CardStyle}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,8">
+                                            <Border Style="{StaticResource SectionChipStyle}">
+                                                <TextBlock Text="01" Style="{StaticResource SectionNumberStyle}" />
+                                            </Border>
+                                            <TextBlock Text="连接发送端" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                        <TextBlock Text="发送端 IP / 完整地址" Style="{StaticResource FieldLabelStyle}" Margin="2,0,0,4" />
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="86" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="HostTextBox" Text="192.168.10.1" Style="{StaticResource TextBoxStyle}"
+                                                     Margin="0,0,8,0" ToolTip="粘贴发送端复制的完整地址可自动识别端口、凭证与指纹" />
+                                            <TextBox Grid.Column="1" x:Name="ReceivePortTextBox" Text="8000"
+                                                     Style="{StaticResource TextBoxStyle}" />
+                                        </Grid>
+                                        <TextBlock Text="访问凭证" Style="{StaticResource FieldLabelStyle}" Margin="2,0,0,4" />
+                                        <TextBox x:Name="TokenTextBox" Style="{StaticResource TextBoxStyle}" Margin="0,0,0,8"
+                                                 ToolTip="输入发送端显示的 26 位凭证，连字符可省略" />
+                                        <TextBlock Text="证书指纹（SHA-256）" Style="{StaticResource FieldLabelStyle}" Margin="2,0,0,4" />
+                                        <TextBox x:Name="ReceiveFingerprintTextBox" Style="{StaticResource TextBoxStyle}"
+                                                 FontFamily="Consolas" FontSize="11" Margin="0,0,0,8"
+                                                 ToolTip="首次连接必须提供发送端完整地址中的 SHA-256 证书指纹" />
+                                        <WrapPanel>
+                                            <local:GlassButton x:Name="ConnectButton" Content="连接并浏览" Style="{StaticResource PrimaryButtonStyle}"
+                                                               Click="Connect_Click" />
+                                            <local:GlassButton x:Name="ScanButton" Content="扫描端口" Style="{StaticResource ButtonStyle}"
+                                                               ToolTip="依次扫描 8000–8049 端口，寻找正在运行的发送端"
+                                                               Click="ScanPorts_Click" />
+                                        </WrapPanel>
+                                        <TextBlock Text="把完整地址粘贴到第一栏，端口、凭证与指纹会自动填好。"
+                                                   Style="{StaticResource MutedTextStyle}" Margin="2,8,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </local:GlassSurface>
+
+                                <local:GlassSurface Style="{StaticResource CardStyle}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,8">
+                                            <Border Style="{StaticResource SectionChipStyle}">
+                                                <TextBlock Text="02" Style="{StaticResource SectionNumberStyle}" />
+                                            </Border>
+                                            <TextBlock Text="自动发现的发送端" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="DiscoveryHintText" Text="正在监听局域网广播…"
+                                                   Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" Margin="2,0,0,6" />
+                                        <ItemsControl x:Name="DiscoveredList">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border CornerRadius="12" Background="{DynamicResource InsetBrush}"
+                                                            BorderBrush="{DynamicResource InsetBorderBrush}" BorderThickness="1"
+                                                            Padding="10,7" Margin="0,0,0,6" Cursor="Hand"
+                                                            MouseLeftButtonUp="DiscoveredDevice_Click">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Display}" FontSize="12.5"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           Foreground="{DynamicResource TextBrush}" />
+                                                                <TextBlock Text="{Binding Detail}" FontSize="11"
+                                                                           Foreground="{DynamicResource MutedTextBrush}" />
+                                                            </StackPanel>
+                                                            <Border Grid.Column="1" CornerRadius="8" Padding="9,3"
+                                                                    Background="{DynamicResource AccentSoftBrush}"
+                                                                    VerticalAlignment="Center">
+                                                                <TextBlock Text="使用" FontSize="11"
+                                                                           Foreground="{DynamicResource AccentBrush}" />
+                                                            </Border>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </local:GlassSurface>
+
+                                <local:GlassSurface Style="{StaticResource CardStyle}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,8">
+                                            <Border Style="{StaticResource SectionChipStyle}">
+                                                <TextBlock Text="03" Style="{StaticResource SectionNumberStyle}" />
+                                            </Border>
+                                            <TextBlock Text="保存与校验" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="SaveDirTextBox" Style="{StaticResource TextBoxStyle}" FontSize="11" />
+                                            <local:GlassButton Grid.Column="1" Content="选择" Style="{StaticResource ButtonStyle}"
+                                                               Margin="8,0,6,0" Padding="10,4" MinHeight="28" Click="ChooseSaveDir_Click" />
+                                            <local:GlassButton Grid.Column="2" Content="打开" Style="{StaticResource ButtonStyle}"
+                                                               Margin="0" Padding="10,4" MinHeight="28" Click="OpenSaveDir_Click" />
+                                        </Grid>
+                                        <CheckBox x:Name="SkipDuplicateCheckBox" Content="跳过已存在的相同文件" Style="{StaticResource SwitchStyle}"
+                                                  IsChecked="True" Margin="2,10,0,0" />
+                                        <CheckBox x:Name="VerifyHashCheckBox" Content="传输后校验 SHA-256" Style="{StaticResource SwitchStyle}"
+                                                  IsChecked="True" Margin="2,8,0,0" />
+                                        <TextBlock Text="校验通过会标为“已校验”，文件损坏会立刻提示。"
+                                                   Style="{StaticResource MutedTextStyle}" Margin="2,8,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </local:GlassSurface>
+
+                                <local:GlassSurface Style="{StaticResource CardStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="本机直连网卡" Style="{StaticResource SectionTitleStyle}" Margin="2,0,0,8" />
+                                        <ComboBox x:Name="ReceiveIpComboBox" Style="{StaticResource ComboBoxStyle}"
+                                                  DisplayMemberPath="Display" />
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <local:GlassButton Content="刷新网卡" Style="{StaticResource ButtonStyle}"
+                                                               Click="RefreshReceiveAdapters_Click" />
+                                            <local:GlassButton Content="设置本机 IP（管理员）" Style="{StaticResource ButtonStyle}"
+                                                               Click="ConfigureReceiveIp_Click" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </local:GlassSurface>
                             </StackPanel>
+                        </ScrollViewer>
+
+                        <Grid Grid.Column="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <local:GlassSurface Style="{StaticResource CardStyle}">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Top" Margin="2,0,2,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <local:GlassButton x:Name="ReceiveSidebarToggle" Style="{StaticResource ButtonStyle}"
+                                                           Padding="9,3" MinHeight="28" Margin="0,0,10,0"
+                                                           Click="ToggleReceiveSidebar_Click" ToolTip="收起 / 展开左侧设置">
+                                            <TextBlock x:Name="ReceiveSidebarToggleGlyph" Text="&#xE76B;"
+                                                       FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" />
+                                        </local:GlassButton>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="发送端文件" Style="{StaticResource SectionTitleStyle}" />
+                                            <TextBlock x:Name="RemotePathTextBlock" Text="未连接"
+                                                       Style="{StaticResource MutedTextStyle}" Margin="10,1,0,0"
+                                                       TextTrimming="CharacterEllipsis" MaxWidth="360" />
+                                        </StackPanel>
+                                        <WrapPanel Grid.Column="2">
+                                            <local:GlassButton Content="返回上级" Style="{StaticResource ButtonStyle}" Click="GoParent_Click" />
+                                            <local:GlassButton Content="刷新" Style="{StaticResource ButtonStyle}" Click="Reload_Click" />
+                                            <local:GlassButton Content="下载选中" Style="{StaticResource PrimaryButtonStyle}" Click="DownloadSelected_Click" />
+                                            <local:GlassButton Content="全部下载" Style="{StaticResource ButtonStyle}" Click="DownloadAll_Click" />
+                                            <local:GlassButton Content="浏览器打开" Style="{StaticResource ButtonStyle}" Margin="0" Click="OpenInBrowser_Click" />
+                                        </WrapPanel>
+                                    </Grid>
+                                    <TextBlock DockPanel.Dock="Bottom" x:Name="ReceiveStatusTextBlock"
+                                               Text="就绪  ·  连接发送端后双击文件夹进入，双击文件下载"
+                                               Style="{StaticResource MutedTextStyle}" Margin="4,6,0,0"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Border Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource InsetBorderBrush}"
+                                            BorderThickness="1" CornerRadius="14" Padding="4">
+                                        <DataGrid x:Name="FilesDataGrid" Style="{StaticResource DataGridStyle}"
+                                                  AutoGenerateColumns="False" SelectionMode="Extended"
+                                                  ColumnHeaderStyle="{StaticResource DataGridHeaderStyle}"
+                                                  CellStyle="{StaticResource DataGridCellStyle}"
+                                                  RowStyle="{StaticResource DataGridRowStyle}"
+                                                  Sorting="FilesDataGrid_Sorting"
+                                                  MouseDoubleClick="FilesDataGrid_MouseDoubleClick">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="*" />
+                                                <DataGridTextColumn Header="类型" Binding="{Binding Type}" SortMemberPath="Type" Width="72" />
+                                                <DataGridTextColumn Header="大小" Binding="{Binding SizeText}"
+                                                                    SortMemberPath="Size" Width="104" />
+                                                <DataGridTextColumn Header="修改时间" Binding="{Binding TimeText}"
+                                                                    SortMemberPath="Modified" Width="146" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </Border>
+                                </DockPanel>
+                            </local:GlassSurface>
+
+                            <local:GlassSurface Grid.Row="1" Style="{StaticResource CardStyle}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="运行日志" Style="{StaticResource SectionTitleStyle}"
+                                               Margin="2,0,0,6" />
+                                    <TextBox x:Name="ReceiveLogTextBox" Style="{StaticResource LogStyle}" Height="64" />
+                                </DockPanel>
+                            </local:GlassSurface>
+                        </Grid>
+                    </Grid>
+
+                    <local:GlassSurface Grid.Row="1" Style="{StaticResource CardStyle}" Height="156" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox x:Name="SaveDirTextBox" Style="{StaticResource TextBoxStyle}" />
-                                <local:GlassButton Grid.Column="1" Content="选择目录" Style="{StaticResource ButtonStyle}"
-                                                   Margin="8,0" Click="ChooseSaveDir_Click" />
-                                <local:GlassButton Grid.Column="2" Content="打开保存目录" Style="{StaticResource ButtonStyle}"
-                                                   Margin="0" Click="OpenSaveDir_Click" />
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="传输队列" Style="{StaticResource SectionTitleStyle}" />
+                                    <TextBlock x:Name="ReceiveQueueSummary" Text="选择文件后开始下载"
+                                               Style="{StaticResource MutedTextStyle}" Margin="10,1,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <local:GlassButton Content="全部取消" Style="{StaticResource ButtonStyle}"
+                                                       Padding="12,4" MinHeight="28" Click="QueueCancelAll_Click" />
+                                    <local:GlassButton Content="清空已完成" Style="{StaticResource ButtonStyle}" Margin="0"
+                                                       Padding="12,4" MinHeight="28" Click="QueueClearFinished_Click" />
+                                </StackPanel>
                             </Grid>
-                        </StackPanel>
+                            <ProgressBar Grid.Row="1" x:Name="ReceiveQueueProgress" Style="{StaticResource GlassProgressStyle}"
+                                         Height="7" Margin="0,9,0,9" />
+                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl x:Name="ReceiveQueueList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="12" Background="{DynamicResource InsetBrush}"
+                                                    BorderBrush="{DynamicResource InsetBorderBrush}" BorderThickness="1"
+                                                    Padding="10,6" Margin="0,0,0,6">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="140" />
+                                                        <ColumnDefinition Width="86" />
+                                                        <ColumnDefinition Width="84" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource TextBrush}" />
+                                                        <TextBlock Text="{Binding Detail}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource MutedTextBrush}" />
+                                                    </StackPanel>
+                                                    <ProgressBar Grid.Column="1" Value="{Binding Progress}" Height="8"
+                                                                 Style="{StaticResource GlassProgressStyle}"
+                                                                 VerticalAlignment="Center" Margin="10,0" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding StateText}" FontSize="11.5"
+                                                               VerticalAlignment="Center" Margin="6,0"
+                                                               Foreground="{DynamicResource MutedTextBrush}" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding SpeedText}" FontSize="11.5"
+                                                               FontFamily="Consolas" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Button Content="暂停" Style="{StaticResource QueueActionButtonStyle}"
+                                                                Visibility="{Binding CanPause, Converter={StaticResource BoolToVisibility}}"
+                                                                Click="QueuePause_Click" />
+                                                        <Button Content="继续" Style="{StaticResource QueueActionButtonStyle}"
+                                                                Visibility="{Binding CanResume, Converter={StaticResource BoolToVisibility}}"
+                                                                Click="QueueResume_Click" />
+                                                        <Button Content="取消" Style="{StaticResource QueueActionButtonStyle}"
+                                                                Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibility}}"
+                                                                Click="QueueCancel_Click" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
                     </local:GlassSurface>
-                    <local:GlassSurface Grid.Row="2" Style="{StaticResource CardStyle}">
-                        <DockPanel>
-                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="2,0,0,7">
-                                <Border Style="{StaticResource SectionChipStyle}">
-                                    <TextBlock Text="03" Style="{StaticResource SectionNumberStyle}" />
-                                </Border>
-                                <TextBlock Text="发送端文件列表" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
-                            </StackPanel>
-                            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,7">
-                                <local:GlassButton Content="返回上级" Style="{StaticResource ButtonStyle}" Click="GoParent_Click" />
-                                <local:GlassButton Content="刷新列表" Style="{StaticResource ButtonStyle}" Click="Reload_Click" />
-                                <local:GlassButton Content="下载选中" Style="{StaticResource PrimaryButtonStyle}" Click="DownloadSelected_Click" />
-                                <local:GlassButton Content="下载当前全部" Style="{StaticResource ButtonStyle}" Click="DownloadAll_Click" />
-                                <local:GlassButton Content="浏览器打开" Style="{StaticResource ButtonStyle}" Click="OpenInBrowser_Click" />
-                            </WrapPanel>
-                            <TextBlock x:Name="RemotePathTextBlock" Text="远程路径：未连接  ·  双击文件夹进入，双击文件下载"
-                                       Style="{StaticResource MutedTextStyle}" DockPanel.Dock="Top" Margin="2,0,0,6"
-                                       TextTrimming="CharacterEllipsis" />
-                            <Border Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource InsetBorderBrush}"
-                                    BorderThickness="1" CornerRadius="14" Padding="4">
-                                <DataGrid x:Name="FilesDataGrid" Style="{StaticResource DataGridStyle}" MinHeight="60"
-                                          AutoGenerateColumns="False" SelectionMode="Extended"
-                                          ColumnHeaderStyle="{StaticResource DataGridHeaderStyle}"
-                                          CellStyle="{StaticResource DataGridCellStyle}"
-                                          RowStyle="{StaticResource DataGridRowStyle}"
-                                          MouseDoubleClick="FilesDataGrid_MouseDoubleClick">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="2*" />
-                                        <DataGridTextColumn Header="类型" Binding="{Binding Type}" Width="80" />
-                                        <DataGridTextColumn Header="远程地址" Binding="{Binding Url}" Width="3*" />
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                            </Border>
-                        </DockPanel>
-                    </local:GlassSurface>
-
-                    <local:GlassSurface Grid.Row="3" Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
-                                <Border Style="{StaticResource SectionChipStyle}">
-                                    <TextBlock Text="04" Style="{StaticResource SectionNumberStyle}" />
-                                </Border>
-                                <TextBlock Text="下载进度" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
-                            </StackPanel>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="280" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ProgressBar x:Name="DownloadProgressBar" Style="{StaticResource GlassProgressStyle}"
-                                             VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <TextBlock Grid.Column="1" x:Name="ProgressTextBlock" Text="0%"
-                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource TextBrush}" />
-                                <local:GlassButton Grid.Column="2" x:Name="CancelDownloadButton" Content="取消下载"
-                                                   Style="{StaticResource DangerButtonStyle}" IsEnabled="False"
-                                                   Margin="8,0,0,0" Click="CancelDownload_Click" />
-                            </Grid>
-                        </StackPanel>
-                    </local:GlassSurface>
-
-                    <local:GlassSurface Grid.Row="4" Style="{StaticResource CardStyle}">
-                        <DockPanel>
-                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="2,0,0,7">
-                                <Border Style="{StaticResource SectionChipStyle}">
-                                    <TextBlock Text="05" Style="{StaticResource SectionNumberStyle}" />
-                                </Border>
-                                <TextBlock Text="运行日志" Style="{StaticResource SectionTitleStyle}" Margin="8,0,0,0" />
-                            </StackPanel>
-                            <TextBox x:Name="ReceiveLogTextBox" Style="{StaticResource LogStyle}" Height="50" />
-                        </DockPanel>
-                    </local:GlassSurface>
-                    <Border Grid.Row="5" Style="{StaticResource StatusBorderStyle}">
-                        <StackPanel Orientation="Horizontal">
-                            <Grid Width="9" Height="9" VerticalAlignment="Center">
-                                <Ellipse Style="{StaticResource PulseRingStyle}" />
-                                <Ellipse Width="7" Height="7" Fill="{DynamicResource DotGreenBrush}"
-                                         Effect="{DynamicResource DotGlowEffect}"
-                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Grid>
-                            <TextBlock x:Name="ReceiveStatusTextBlock" Text="就绪  ·  请确认发送端已启动，然后连接并浏览文件"
-                                       Style="{StaticResource MutedTextStyle}" Margin="8,0,0,0"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Border>
                 </Grid>
             </TabItem>
         </local:GlassTabControl>

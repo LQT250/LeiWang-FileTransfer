@@ -9,6 +9,10 @@ using System.Text;
 
 namespace LeiWang;
 
+/// <summary>发送端正在被对方下载的文件进度。</summary>
+public sealed record OutgoingUpdate(
+    string Id, string FileName, string Remote, long Sent, long Total, bool Finished);
+
 public sealed class ShareServer : IDisposable
 {
     private const string TokenAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -36,6 +40,9 @@ public sealed class ShareServer : IDisposable
     public string Token { get; private set; }
     public string CertificateFingerprint =>
         _certificate?.GetCertHashString(HashAlgorithmName.SHA256) ?? string.Empty;
+
+    /// <summary>对方下载文件时的实时进度，用于界面上的传输队列。</summary>
+    public event Action<OutgoingUpdate>? OutgoingProgress;
 
     public static string GenerateToken()
     {
@@ -275,6 +282,13 @@ public sealed class ShareServer : IDisposable
         }
 
         string rawPath = target.Split('?', '#')[0];
+        int queryIndex = target.IndexOf('?', StringComparison.Ordinal);
+        string query = queryIndex >= 0
+            ? target[(queryIndex + 1)..].Split('#')[0]
+            : string.Empty;
+        bool hashOnly = query
+            .Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Any(part => part is "sha256" or "hash=sha256");
         if (!rawPath.StartsWith("/", StringComparison.Ordinal))
         {
             await SendErrorAsync(stream, 400, "请求路径无效", method == "HEAD", cancellationToken);
@@ -343,6 +357,12 @@ public sealed class ShareServer : IDisposable
 
         if (File.Exists(localPath))
         {
+            if (hashOnly)
+            {
+                await SendSha256Async(stream, localPath, method == "HEAD", cancellationToken);
+                return;
+            }
+
             await SendFileAsync(stream, localPath, remote, method == "HEAD", cancellationToken);
             return;
         }
@@ -707,23 +727,30 @@ public sealed class ShareServer : IDisposable
         foreach (FileInfo item in files)
         {
             string href = Uri.EscapeDataString(item.Name);
-            string size;
+            long length = 0;
+            DateTime modified = default;
             try
             {
-                size = NetworkService.HumanSize(item.Length);
+                length = item.Length;
+                modified = item.LastWriteTimeUtc;
             }
             catch (IOException)
             {
-                size = "大小未知";
             }
             catch (UnauthorizedAccessException)
             {
-                size = "大小未知";
             }
-            html.Append("<a class=\"item\" href=\"").Append(href).Append("\">");
+
+            long modifiedSeconds = modified == default
+                ? 0
+                : new DateTimeOffset(modified).ToUnixTimeSeconds();
+
+            html.Append("<a class=\"item\" href=\"").Append(href)
+                .Append("\" data-size=\"").Append(length)
+                .Append("\" data-mtime=\"").Append(modifiedSeconds).Append("\">");
             html.Append("<span class=\"icon file\" aria-hidden=\"true\">").Append(FileIconSvg).Append("</span>");
             html.Append("<span class=\"name\">").Append(WebUtility.HtmlEncode(item.Name)).Append("</span>");
-            html.Append("<span class=\"meta\">").Append(size).Append("</span>");
+            html.Append("<span class=\"meta\">").Append(NetworkService.HumanSize(length)).Append("</span>");
             html.Append("<span class=\"meta download\">下载</span>");
             html.Append("</a>");
         }
@@ -763,13 +790,55 @@ public sealed class ShareServer : IDisposable
             path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 65536, useAsync: true);
         string fileName = Path.GetFileName(path);
         string disposition = $"attachment; filename*=UTF-8''{Uri.EscapeDataString(fileName)}";
+        long total = input.Length;
         await WriteHeadersAsync(
-            stream, 200, GetContentType(path), input.Length, disposition, cancellationToken);
+            stream, 200, GetContentType(path), total, disposition, cancellationToken);
 
+        if (headOnly)
+        {
+            return;
+        }
+
+        string transferId = Guid.NewGuid().ToString("N");
+        byte[] buffer = new byte[65536];
+        long sent = 0;
+        long lastReport = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            await stream.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            sent += read;
+            long now = Environment.TickCount64;
+            if (now - lastReport >= 200)
+            {
+                lastReport = now;
+                OutgoingProgress?.Invoke(
+                    new OutgoingUpdate(transferId, fileName, remote, sent, total, false));
+            }
+        }
+
+        OutgoingProgress?.Invoke(
+            new OutgoingUpdate(transferId, fileName, remote, sent, total, true));
+        _log.Report($"[下载完成] {fileName} -> {remote}");
+    }
+
+    /// <summary>返回文件的 SHA-256 摘要，接收端用它校验传输完整性。</summary>
+    private static async Task SendSha256Async(
+        Stream stream, string path, bool headOnly, CancellationToken cancellationToken)
+    {
+        string hex;
+        await using (var input = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 65536, useAsync: true))
+        {
+            byte[] hash = await SHA256.HashDataAsync(input, cancellationToken);
+            hex = Convert.ToHexString(hash);
+        }
+
+        byte[] body = Encoding.UTF8.GetBytes(hex);
+        await WriteHeadersAsync(stream, 200, "text/plain; charset=utf-8", body.Length, null, cancellationToken);
         if (!headOnly)
         {
-            await input.CopyToAsync(stream, 65536, cancellationToken);
-            _log.Report($"[下载完成] {fileName} -> {remote}");
+            await stream.WriteAsync(body, cancellationToken);
         }
     }
 

@@ -10,9 +10,23 @@ The app opens on a home page with two entries: **File Transfer** (one-off transf
 
 Windows 10 / 11 (x64) · .NET 8 · WPF · AGPL-3.0 open source · no Python, no runtime to install
 
-**Website**: [lqt250.github.io/LeiWang-FileTransfer](https://lqt250.github.io/LeiWang-FileTransfer/) ｜ **Direct download**: [offline setup](https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases/download/v3.1.2/LeiWang-Offline-Setup.exe) ｜ **Repos**: [Gitee](https://gitee.com/short-haul-flight/LeiWang-FileTransfer) · [GitHub](https://github.com/LQT250/LeiWang-FileTransfer)
+**Website**: [lqt250.github.io/LeiWang-FileTransfer](https://lqt250.github.io/LeiWang-FileTransfer/) ｜ **Direct download**: [offline setup (latest)](https://github.com/LQT250/LeiWang-FileTransfer/releases/latest/download/LeiWang-Offline-Setup.exe) ｜ **Repos**: [Gitee](https://gitee.com/short-haul-flight/LeiWang-FileTransfer) · [GitHub](https://github.com/LQT250/LeiWang-FileTransfer)
 
 > The user interface is currently in Chinese only. This README explains every step, so you can still use the app without reading Chinese.
+
+---
+
+## What's new in v3.2.0
+
+- **Three-zone layout**: collapsible settings column, file list in the middle, transfer queue at the bottom — the liquid-glass look and all 6 palettes stay
+- **LAN auto-discovery**: the receiver lists machines that are currently sharing; one click fills in the address and fingerprint
+- **Transfer queue**: queued transfers with live progress and speed; pause, resume, cancel. The sender also sees what the other side is downloading
+- **SHA-256 verification after transfer**: each file is checked against the server hash
+- **Duplicate skipping**: files with matching size and modified time are skipped instead of re-sent
+- **Better file list**: sortable columns (folders first, natural name order), Ctrl / Shift multi-select, drag a folder in to switch the share
+- **Recent folders**: the last shared and save folders are restored on launch
+- **Smoother settings drawer**: backdrop redraw and the panel shadow are suspended during the animation, removing the stutter
+- **More reliable sync engine**: multiple fallback locations for its config folder, so the device ID is generated even under restrictive system policies
 
 ---
 
@@ -32,23 +46,29 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 
 **Sender**
 
-- Share any folder, any size, any nesting depth
+- Share any folder, any size, any nesting depth; dropping a folder onto the file list switches the share and starts it
 - Automatically detects network adapters and prefers the wired / Thunderbolt one, skipping virtual adapters, VPNs and Bluetooth
+- **LAN auto-discovery**: while serving, the app broadcasts on the local network, so the other PC lists this machine and fills in the address and certificate fingerprint with one click
+- **Transfer queue**: shows what the other side is downloading right now, with live speed and progress
 - Optional "pack into ZIP before transfer" — noticeably faster when you have many small files
-- If the port is taken, it retries the next 50 ports automatically
+- If the port is taken or reserved by the system, it falls back automatically (8000 → 8080 → 8008 → 9443 → 18080) and logs the final port
 - The access credential is shown in a monospace field you can select with the mouse, plus a dedicated "copy credential" button; the address and certificate fingerprint each have their own copy buttons
 - One click to open the Windows Firewall port, one click to set a direct-connection static IP (requires admin)
 - "Browser self-test" verifies the share works from the same machine
+- Remembers the last shared folder and restores it on the next launch
 - Live log: who connected, which file finished downloading
 
 **Receiver**
 
-- Paste the complete credential-and-certificate address for automatic parsing, enter IP/port/credential/fingerprint separately, or scan ports 8000–8049
-- Browse the sender's folder tree; double-click a folder to enter, a file to download
-- Download selected items, or everything in the current folder (recursive)
-- Live progress and speed, cancellable at any time
+- **Auto-discovery**: machines currently sharing on the same LAN appear in a list — one click connects
+- Paste the complete credential-and-certificate address for automatic parsing, or enter IP/port/credential/fingerprint separately
+- Browse the sender's folder tree; double-click a folder to enter, a file to download; sort by name / size / modified time, with folders always first and names in natural order (file 2 before file 10)
+- Ctrl / Shift multi-select; download the selection or everything in the current folder (recursive)
+- **Transfer queue**: queued execution with live progress and speed; pause, resume, cancel, plus overall progress and a one-click clear of finished items
+- **Automatic SHA-256 verification**: every finished file is checked against the server hash and marked "verified" in the queue
+- **Skips duplicates**: files whose size and modified time already match are marked as skipped instead of being sent again
 - Duplicate names are auto-numbered — existing files are never overwritten
-- Configurable save directory, defaults to a "接收文件" folder on the Desktop
+- Configurable save directory (defaults to a "接收文件" folder on the Desktop) and remembers the last one used
 
 **Transfer**
 
@@ -69,6 +89,7 @@ LeiWang reduces it to: **pick a folder on the sender → paste the credential-be
 
 **Appearance**
 
+- Three-zone layout: collapsible settings column on the left, file list in the middle, transfer queue pinned at the bottom
 - "Bright Aurora Glass" by default — a lighter, airy deep-blue/violet liquid-glass look instead of a near-black background; switch between dark / light / follow-system (updates live when Windows toggles light or dark mode) with 6 palettes (Aurora Blue, Twilight Violet, Mint, Sunset, Rose, Black Gold)
 - Three animated backdrop modes — Aurora, Silk and Nebula — rendered frame by frame with no frame-rate cap, matching the display refresh; backdrop redraw pauses while the window is being dragged or resized so the window stays responsive (running transfers and syncs are unaffected), and also pauses when the window is unfocused or minimized
 - Click the gear in the title bar to open Appearance Settings: theme, palette, backdrop mode, animation speed, animation intensity, glass opacity and reduce motion; changes preview live and are saved to `%LOCALAPPDATA%\LeiWang\appearance.json`

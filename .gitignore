@@ -50,3 +50,6 @@ packages/
 
 # 内置 Syncthing 二进制（发布时由构建流程下载）
 vendor/syncthing/
+
+# 测试截图
+.screenshots/
