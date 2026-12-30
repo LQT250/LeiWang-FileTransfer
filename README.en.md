@@ -98,7 +98,7 @@ Alternatively download `LeiWang-Windows64.zip`. **The ZIP must be fully extracte
 
 | Method | How | Speed reference | Best for |
 | --- | --- | --- | --- |
-| **Thunderbolt cable** | Connect the two PCs with a Thunderbolt / USB4 cable | ~1 GB/s, fastest | Tens of GB to several TB |
+| **Thunderbolt cable** | Connect the two PCs with a Thunderbolt / USB4 cable | 10–40 Gbps link, ~1.x Gbps (about 150 MB/s) in practice | Tens of GB to several TB |
 | Ethernet cable | Connect the two PCs with a regular network cable | ~110 MB/s on 1 GbE | A few GB to tens of GB |
 | Same router | Connect both PCs to the same router | Depends on the router ports | Routine backups |
 | Same Wi-Fi | Join the same wireless network | Depends on signal, slowest | Small batches |
@@ -126,7 +126,7 @@ A Thunderbolt cable carries PCIe traffic, so using it as an Ethernet link is rou
 4. On both machines click "设置直连 IP（管理员）" (set direct IP, admin): sender `192.168.10.1`, receiver `192.168.10.2`, mask `255.255.255.0`
 5. On the sender click "放行防火墙端口（管理员）" (open firewall port, admin), then continue with the next step
 
-**Speed expectation**: typically around 10 Gbps (roughly 1 GB/s), versus about 110 MB/s on a gigabit port. Real throughput is also bounded by the disks on both sides — a hard drive or SATA SSD will become the bottleneck long before the cable does, so use NVMe SSDs on both ends to get near the limit. Actual speed depends on your hardware.
+**Speed expectation**: a Thunderbolt / USB4 link runs at 10–40 Gbps depending on the generation (Thunderbolt 3, Thunderbolt 4 and USB4 differ), while the app itself sustains roughly **1.x Gbps (around 150 MB/s)** in practice. The real ceiling is the SSDs on both sides — a hard drive or SATA SSD hits the limit long before the cable does, and NVMe drives on both ends will go higher. Direct gigabit Ethernet gives about 110 MB/s. Actual speed depends on your hardware.
 
 ### 5. Transfer
 
