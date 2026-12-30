@@ -138,11 +138,16 @@
   .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   @media (max-width: 860px) { .shots { grid-template-columns: 1fr; } }
   .shot {
-    border-radius: 18px; overflow: hidden; border: 1px solid var(--border);
-    background: linear-gradient(140deg, #d8f8ea, #d6efff); min-height: 220px;
-    display: grid; place-items: center; color: var(--muted); font-size: 13px;
+    margin: 0; border-radius: 18px; overflow: hidden; border: 1px solid var(--border);
+    background: linear-gradient(140deg, #d8f8ea, #d6efff);
+    display: flex; flex-direction: column; color: var(--muted); font-size: 13px;
+    box-shadow: var(--shadow);
   }
   .shot img { width: 100%; display: block; }
+  .shot figcaption {
+    padding: 10px 14px; font-size: 12.5px; text-align: center;
+    background: rgba(255, 255, 255, 0.65); color: var(--muted);
+  }
 
   details {
     background: var(--glass); border: 1px solid var(--border); border-radius: 16px;
@@ -277,11 +282,16 @@
   <section>
     <div class="wrap">
       <h2>界面预览</h2>
-      <p class="sub">主页面选择要用的功能；同步页可以配对设备、浏览目录并预览文件。</p>
+      <p class="sub">发送端选好文件夹点开始，就会得到一行带凭证的地址；同步页可以配对设备、浏览目录并直接预览图片与文本。</p>
       <div class="shots">
-        <!-- 想放真实截图时，把图片放到 docs/img/ 目录并保持下面文件名即可 -->
-        <div class="shot"><img src="img/home.png" alt="雷网文件传输主页面：选择文件传输或文件夹同步" onerror="this.parentNode.textContent='主页面截图（docs/img/home.png）';"></div>
-        <div class="shot"><img src="img/sync.png" alt="雷网文件传输同步页：设备配对、目录浏览与图片文本预览" onerror="this.parentNode.textContent='同步页截图（docs/img/sync.png）';"></div>
+        <figure class="shot">
+          <img src="img/transfer.webp" alt="雷网文件传输发送端界面：选择传输文件夹、网络与端口、访问地址、访问凭证与运行日志" loading="lazy" width="1120" height="840">
+          <figcaption>发送端：选文件夹 → 得到地址与 128 位凭证</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="img/sync.webp" alt="雷网文件传输同步页界面：本机设备 ID、配对另一台电脑、同步文件夹、回收站与右侧目录浏览和预览区" loading="lazy" width="1120" height="841">
+          <figcaption>同步页：设备配对 + 目录浏览 + 图片文本预览</figcaption>
+        </figure>
       </div>
     </div>
   </section>
