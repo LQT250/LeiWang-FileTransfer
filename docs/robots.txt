@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://lqt250.github.io/LeiWang-FileTransfer/sitemap.xml

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>雷网文件传输 - 局域网电脑互传 / 网线直连 / 雷电线传文件</title>
+<meta name="description" content="雷网文件传输是一款免费的 Windows 局域网文件传输工具：两台电脑在同一路由器、同一 Wi-Fi、网线直连或雷电线直连都能互传文件，免注册免登录、数据不经服务器，还支持文件夹双向同步与图片文本预览。">
+<meta name="keywords" content="局域网传文件,两台电脑传文件,电脑互传,网线直连传文件,雷电线传文件,局域网文件传输工具,Windows传文件,不用U盘传文件,文件夹同步,免安装传文件">
+<meta name="author" content="TQL025">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://lqt250.github.io/LeiWang-FileTransfer/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="雷网文件传输 - 局域网电脑互传 / 网线直连 / 雷电线传文件">
+<meta property="og:description" content="免费的 Windows 局域网文件传输工具，两台电脑直连互传，免注册免登录，支持文件夹双向同步与图片文本预览。">
+<meta property="og:url" content="https://lqt250.github.io/LeiWang-FileTransfer/">
+<meta property="og:site_name" content="雷网文件传输">
+<style>
+  :root {
+    --mint: #3ee0b0;
+    --mint-deep: #0f766e;
+    --ink: #062a24;
+    --text: #10352e;
+    --muted: #4b6b63;
+    --glass: rgba(255, 255, 255, 0.55);
+    --glass-strong: rgba(255, 255, 255, 0.78);
+    --border: rgba(15, 118, 110, 0.18);
+    --shadow: 0 18px 44px rgba(6, 42, 36, 0.12);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+    color: var(--text);
+    background: #eafaf3;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .bg {
+    position: fixed; inset: 0; z-index: -1; overflow: hidden;
+    background:
+      radial-gradient(circle at 12% 8%, #b8f5dd 0%, transparent 42%),
+      radial-gradient(circle at 88% 12%, #cdf0ff 0%, transparent 46%),
+      radial-gradient(circle at 50% 100%, #d9fbe9 0%, transparent 52%),
+      linear-gradient(160deg, #f4fffb 0%, #e6f7f1 55%, #e9f6ff 100%);
+  }
+  .blob {
+    position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.5;
+    animation: float 22s ease-in-out infinite alternate;
+  }
+  .blob.a { width: 420px; height: 420px; background: #7ef0c6; top: -90px; left: -60px; }
+  .blob.b { width: 380px; height: 380px; background: #8fd8ff; top: 30%; right: -110px; animation-delay: -7s; }
+  .blob.c { width: 460px; height: 460px; background: #b9f6d8; bottom: -160px; left: 30%; animation-delay: -14s; }
+  @keyframes float {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(30px, -40px, 0) scale(1.08); }
+  }
+  .wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
+  header.top {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(16px);
+    background: rgba(255, 255, 255, 0.7);
+    border-bottom: 1px solid var(--border);
+  }
+  .top-inner { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+  .brand .logo {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: linear-gradient(140deg, var(--mint), #38bdf8);
+    box-shadow: 0 6px 16px rgba(62, 224, 176, 0.4);
+    display: grid; place-items: center; color: #05312a; font-size: 16px; font-weight: 800;
+  }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 22px; font-size: 14px; }
+  nav a:hover { color: var(--mint-deep); }
+  @media (max-width: 720px) { nav { display: none; } }
+
+  .hero { padding: 68px 0 34px; text-align: center; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 999px; font-size: 13px;
+    background: rgba(62, 224, 176, 0.16); color: var(--mint-deep);
+    border: 1px solid rgba(62, 224, 176, 0.4);
+  }
+  h1 { font-size: clamp(30px, 4.6vw, 48px); line-height: 1.25; margin: 20px 0 14px; letter-spacing: -0.5px; }
+  h1 span { color: var(--mint-deep); }
+  .lede { font-size: 17px; color: var(--muted); max-width: 720px; margin: 0 auto 30px; }
+  .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+    padding: 14px 26px; border-radius: 14px; font-weight: 700; font-size: 15px;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .btn.primary { background: linear-gradient(135deg, #34d399, #22d3ee); color: #05312a; box-shadow: 0 14px 30px rgba(34, 211, 238, 0.32); }
+  .btn.ghost { background: var(--glass-strong); color: var(--text); border: 1px solid var(--border); }
+  .btn:hover { transform: translateY(-2px); }
+  .meta-note { margin-top: 16px; font-size: 13px; color: var(--muted); }
+
+  .stats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 34px 0 10px; }
+  .stat {
+    background: var(--glass); border: 1px solid var(--border); border-radius: 16px;
+    padding: 12px 20px; min-width: 130px; backdrop-filter: blur(10px);
+  }
+  .stat b { display: block; font-size: 20px; color: var(--mint-deep); }
+  .stat span { font-size: 12px; color: var(--muted); }
+
+  section { padding: 56px 0; }
+  h2 { font-size: clamp(22px, 2.6vw, 30px); margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 30px; }
+  .card {
+    background: var(--glass); border: 1px solid var(--border); border-radius: 20px;
+    padding: 22px; backdrop-filter: blur(14px); box-shadow: var(--shadow);
+  }
+  .grid { display: grid; gap: 16px; }
+  .grid.g3 { grid-template-columns: repeat(3, 1fr); }
+  .grid.g2 { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 860px) { .grid.g3, .grid.g2 { grid-template-columns: 1fr; } }
+  .feature h3 { font-size: 16px; margin: 0 0 6px; }
+  .feature p { margin: 0; font-size: 14px; color: var(--muted); }
+  .feature .ico {
+    width: 38px; height: 38px; border-radius: 12px; margin-bottom: 12px;
+    display: grid; place-items: center; font-size: 18px;
+    background: rgba(62, 224, 176, 0.18); color: var(--mint-deep);
+  }
+
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  ol.steps li {
+    counter-increment: s; position: relative; padding: 18px 20px 18px 66px;
+    background: var(--glass); border: 1px solid var(--border); border-radius: 18px;
+  }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 20px; top: 18px;
+    width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+    background: rgba(34, 211, 238, 0.18); color: var(--mint-deep); font-weight: 800; font-size: 14px;
+  }
+  ol.steps strong { display: block; margin-bottom: 2px; }
+  ol.steps span { color: var(--muted); font-size: 14px; }
+
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { .shots { grid-template-columns: 1fr; } }
+  .shot {
+    border-radius: 18px; overflow: hidden; border: 1px solid var(--border);
+    background: linear-gradient(140deg, #d8f8ea, #d6efff); min-height: 220px;
+    display: grid; place-items: center; color: var(--muted); font-size: 13px;
+  }
+  .shot img { width: 100%; display: block; }
+
+  details {
+    background: var(--glass); border: 1px solid var(--border); border-radius: 16px;
+    padding: 14px 18px; margin-bottom: 10px;
+  }
+  details summary { cursor: pointer; font-weight: 700; font-size: 15px; }
+  details p { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+
+  footer {
+    border-top: 1px solid var(--border); margin-top: 40px; padding: 28px 0 40px;
+    color: var(--muted); font-size: 13px;
+  }
+  footer a { color: var(--mint-deep); text-decoration: none; }
+  .foot-row { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="bg"><div class="blob a"></div><div class="blob b"></div><div class="blob c"></div></div>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand"><span class="logo">雷</span> 雷网文件传输</div>
+    <nav>
+      <a href="#features">功能</a>
+      <a href="#howto">怎么用</a>
+      <a href="#sync">文件夹同步</a>
+      <a href="#faq">常见问题</a>
+      <a href="https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases">下载</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <span class="badge">v3.1.2 · Windows 10 / 11 · 免费 · AGPL-3.0 开源</span>
+      <h1>两台电脑互传文件，<br><span>一根网线就够，不用 U 盘、不用登录</span></h1>
+      <p class="lede">
+        雷网文件传输把「共享」和「接收」做成两个页签：一边选文件夹点开始，另一边粘贴地址点下载。
+        数据只在两台电脑之间直连，不经过任何服务器；两台电脑都有雷电口时换成雷电线，速度还能再快近十倍。
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases">立即下载（国内 Gitee）</a>
+        <a class="btn ghost" href="https://github.com/LQT250/LeiWang-FileTransfer/releases">GitHub 下载</a>
+      </div>
+      <p class="meta-note">离线安装包约 85 MB，下载一次后断网也能安装，无需 Python、无需额外运行库</p>
+      <div class="stats">
+        <div class="stat"><b>直连</b><span>不经过服务器</span></div>
+        <div class="stat"><b>HTTPS</b><span>128 位凭证 + 证书指纹</span></div>
+        <div class="stat"><b>双向同步</b><span>内置同步内核</span></div>
+        <div class="stat"><b>免安装依赖</b><span>单文件即可运行</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>为什么不用 U 盘和网盘</h2>
+      <p class="sub">U 盘要来回插拔、速度受接口限制；网盘要上传再下载，大文件经常超时，还多了一份数据在别人服务器上。</p>
+      <div class="grid g3">
+        <div class="card feature">
+          <div class="ico">⇄</div>
+          <h3>两台电脑直连互传</h3>
+          <p>同一路由器、同一 Wi-Fi、网线直连、雷电线直连都可以，自动列出本机全部网卡，不用手填 IP。</p>
+        </div>
+        <div class="card feature">
+          <div class="ico">⚡</div>
+          <h3>跑满你的网线或雷电线</h3>
+          <p>千兆口约 110 MB/s，雷电线可达约 1 GB/s，瓶颈通常在硬盘而不是软件。</p>
+        </div>
+        <div class="card feature">
+          <div class="ico">🔒</div>
+          <h3>强制 HTTPS 与凭证校验</h3>
+          <p>128 位访问凭证 + 证书 SHA-256 指纹固定，同网段的人拿不到内容；失败次数过多自动封禁来源 IP。</p>
+        </div>
+        <div class="card feature">
+          <div class="ico">📁</div>
+          <h3>浏览器也能下</h3>
+          <p>对方不装软件也行：手机、平板、另一台电脑用浏览器打开地址即可浏览目录、下载文件。</p>
+        </div>
+        <div class="card feature">
+          <div class="ico">🔄</div>
+          <h3>文件夹双向同步</h3>
+          <p>内置同步内核，两台电脑的同一文件夹自动保持一致，删除进回收站保留 30 天可恢复。</p>
+        </div>
+        <div class="card feature">
+          <div class="ico">👁</div>
+          <h3>同步目录内直接预览</h3>
+          <p>在程序里浏览同步文件夹，单击即可预览图片与文本，双击进入子目录，不用来回开资源管理器。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="howto">
+    <div class="wrap">
+      <h2>三步开始传文件</h2>
+      <p class="sub">两台电脑都装上，剩下的是点两下的事。</p>
+      <ol class="steps">
+        <li><strong>发送端：选文件夹，点启动</strong><span>选择要共享的目录（可勾选打包 ZIP），点「启动服务」，界面上会出现一行带凭证的地址。</span></li>
+        <li><strong>接收端：粘贴地址</strong><span>把地址复制到另一台电脑的「接收」页，点连接，就能看到对方的目录结构。</span></li>
+        <li><strong>选中文件下载</strong><span>可下载选中项，也可一次下载当前目录全部内容（递归）；支持断点续传与实时日志。</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="sync">
+    <div class="wrap">
+      <h2>文件夹双向同步怎么用</h2>
+      <p class="sub">适合长期保持一致的两台电脑，比如办公机与笔记本。</p>
+      <div class="grid g2">
+        <div class="card">
+          <h3>1. 互相添加设备 ID</h3>
+          <p>程序会显示本机设备 ID，复制给对方，两端各添加一次。</p>
+        </div>
+        <div class="card">
+          <h3>2. 两端各选一次文件夹</h3>
+          <p>路径可以不同，选完即自动开始同步，之后增删改都会自动同步。</p>
+        </div>
+        <div class="card">
+          <h3>3. 删除有确认，内容进回收站</h3>
+          <p>删除前二次确认，被删内容保留 30 天，可在「回收站」卡片一键恢复。</p>
+        </div>
+        <div class="card">
+          <h3>4. 冲突不丢数据</h3>
+          <p>同名但内容不同时，两份都保留，较旧的会被重命名为 <code>.sync-conflict-</code> 副本。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>界面预览</h2>
+      <p class="sub">主页面选择要用的功能；同步页可以配对设备、浏览目录并预览文件。</p>
+      <div class="shots">
+        <!-- 想放真实截图时，把图片放到 docs/img/ 目录并保持下面文件名即可 -->
+        <div class="shot"><img src="img/home.png" alt="雷网文件传输主页面：选择文件传输或文件夹同步" onerror="this.parentNode.textContent='主页面截图（docs/img/home.png）';"></div>
+        <div class="shot"><img src="img/sync.png" alt="雷网文件传输同步页：设备配对、目录浏览与图片文本预览" onerror="this.parentNode.textContent='同步页截图（docs/img/sync.png）';"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <h2>常见问题</h2>
+      <details><summary>需要联网吗？需要登录或注册吗？</summary><p>不需要。局域网、网线直连、雷电线直连都可以传，数据不经过任何服务器，也没有账号体系，只用一次性的访问凭证。</p></details>
+      <details><summary>Windows 提示「未知发布者」怎么办？</summary><p>安装包尚未做代码签名。点提示窗口里的「更多信息」→「仍要运行」即可；程序完全开源，可以自行编译核对。</p></details>
+      <details><summary>对方没装这个软件能收到文件吗？</summary><p>能。接收端可以直接用浏览器打开带凭证的地址，浏览目录并下载文件，手机和平板也可以。</p></details>
+      <details><summary>同步显示已连接，但另一台看不到文件？</summary><p>设备配对只代表两台电脑互相认识，还要两端各选一次同步文件夹才会传文件。v3.1.1 起状态文本会直接提示是哪一种情况。</p></details>
+      <details><summary>传大文件会占很多内存吗？</summary><p>不会。接收端边下边写盘，内存占用与文件大小无关，只有磁盘空间是限制。</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-row">
+    <div>© 2026 TQL025 · 采用 <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a> 开源许可</div>
+    <div>
+      <a href="https://gitee.com/short-haul-flight/LeiWang-FileTransfer">Gitee 仓库</a> ·
+      <a href="https://github.com/LQT250/LeiWang-FileTransfer">GitHub 仓库</a> ·
+      <a href="https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases">下载</a>
+    </div>
+  </div>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "雷网文件传输",
+  "alternateName": "LeiWang FileTransfer",
+  "operatingSystem": "Windows 10, Windows 11",
+  "applicationCategory": "UtilitiesApplication",
+  "description": "免费的 Windows 局域网文件传输工具，支持同一路由器、同一 Wi-Fi、网线直连与雷电线直连互传文件，并内置文件夹双向同步与图片文本预览。",
+  "softwareVersion": "3.1.2",
+  "inLanguage": "zh-CN",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "downloadUrl": "https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases",
+  "codeRepository": "https://github.com/LQT250/LeiWang-FileTransfer",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
+  "author": { "@type": "Person", "name": "TQL025" }
+}
+</script>
+</body>
+</html>
