@@ -77,9 +77,16 @@ Windows 10 / 11 · .NET 8 · WPF · MIT License · 无需 Python、无需安装�
 
 ### 1. 下载并安装（推荐：离线安装包）
 
-到 [Releases](../../releases) 页面下载 `LeiWang-Offline-Setup.exe`（约 85 MB，其中内置的同步内核解压后约 36 MB）。**完整程序已打包在这个 exe 里，下载一次后断网也能安装**，适合访问不了 GitHub 或网络不稳定的电脑。打开后按「欢迎 → 安装选项 → 确认 → 安装 → 完成」向导操作，可勾选创建桌面 / 开始菜单快捷方式，安装后即可直接使用。
+**下载地址（国内推荐走 Gitee，访问 GitHub 慢时也能下）**
 
-如果网络正常、希望安装包体积更小，也可以改用 `LeiWang-Installer.exe`（约 120 KB 的在线下载器），它会在安装时联网从 GitHub 拉取最新版。
+| 平台 | 下载入口 |
+| --- | --- |
+| 国内 Gitee | [gitee.com/short-haul-flight/LeiWang-FileTransfer/releases](https://gitee.com/short-haul-flight/LeiWang-FileTransfer/releases) |
+| 国际 GitHub | [github.com/LQT250/LeiWang-FileTransfer/releases](https://github.com/LQT250/LeiWang-FileTransfer/releases) |
+
+下载 `LeiWang-Offline-Setup.exe`（约 85 MB，其中内置的同步内核解压后约 36 MB）。**完整程序已打包在这个 exe 里，下载一次后断网也能安装**，适合网络不稳定的电脑。打开后按「欢迎 → 安装选项 → 确认 → 安装 → 完成」向导操作，可勾选创建桌面 / 开始菜单快捷方式，安装后即可直接使用。
+
+如果网络正常、希望安装包体积更小，也可以改用 `LeiWang-Installer.exe`（约 120 KB 的在线下载器），它会在安装时联网拉取最新版。
 
 ### 2. 或者手动下载压缩包
 
